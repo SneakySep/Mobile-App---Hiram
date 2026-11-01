@@ -75,6 +75,34 @@ export function todayDateOnly(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+/** Add whole days to a date-only string without timezone drift. */
+export function addDaysDateOnly(value: string, days: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  date.setDate(date.getDate() + days);
+  return dateOnlyFromDate(date);
+}
+
+/** Add whole months to a date-only string; clamps overflow (Jan 31 + 1 month). */
+export function addMonthsDateOnly(value: string, months: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const day = date.getDate();
+  date.setDate(1);
+  date.setMonth(date.getMonth() + months);
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  date.setDate(Math.min(day, lastDay));
+  return dateOnlyFromDate(date);
+}
+
+export function dateOnlyFromDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 /** Send a date-only "YYYY-MM-DD" as noon local, to dodge timezone drift. */
 export function dateOnlyToIso(value: string): string {
   return `${value}T12:00:00`;

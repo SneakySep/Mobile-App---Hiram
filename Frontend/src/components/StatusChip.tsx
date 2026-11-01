@@ -1,7 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { colors, radii, spacing } from '@/theme';
+import { colors, fonts, radii } from '@/theme';
+import { Text } from './Text';
 
 interface ChipProps {
   label: string;
@@ -14,13 +15,14 @@ const tones: Record<NonNullable<ChipProps['tone']>, { bg: string; fg: string }> 
   partial: { bg: colors.infoSoft, fg: colors.info },
   settled: { bg: colors.successSoft, fg: colors.success },
   overdue: { bg: colors.dangerSoft, fg: colors.danger },
-  neutral: { bg: colors.surfaceMuted, fg: colors.textMuted },
+  neutral: { bg: 'rgba(255, 255, 255, 0.5)', fg: colors.textMuted },
 };
 
 export function StatusChip({ label, tone = 'neutral', style }: ChipProps): React.JSX.Element {
   const palette = tones[tone];
   return (
     <View style={[styles.chip, { backgroundColor: palette.bg }, style]}>
+      <View style={[styles.dot, { backgroundColor: palette.fg }]} />
       <Text style={[styles.text, { color: palette.fg }]}>{label}</Text>
     </View>
   );
@@ -51,10 +53,24 @@ export function DebtStatusChip({
 
 const styles = StyleSheet.create({
   chip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
     borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
     alignSelf: 'flex-start',
   },
-  text: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
+  dot: {
+    width: 5,
+    height: 5,
+    borderRadius: radii.pill,
+  },
+  text: {
+    fontFamily: fonts.bold,
+    fontSize: 10.5,
+    letterSpacing: 0.2,
+  },
 });

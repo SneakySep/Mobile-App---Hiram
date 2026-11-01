@@ -2,12 +2,16 @@
  * Labelled text input with inline error text. `error` is expected to be either
  * the client-side validation message or the server's field message - the
  * screens merge the two with server winning.
+ *
+ * The field is an inset glass well: a translucent shell with a bright rim and
+ * a lagoon focus ring, so it reads as part of the same material as the cards.
  */
 
 import React from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import type { StyleProp, TextStyle, TextInputProps, ViewStyle } from 'react-native';
-import { colors, radii, spacing } from '@/theme';
+import { colors, fonts, radii, shadows, spacing } from '@/theme';
+import { Text } from './Text';
 
 interface FieldProps extends Omit<TextInputProps, 'style'> {
   label: string;
@@ -40,26 +44,40 @@ export function Field({
     <View style={[styles.wrapper, containerStyle]}>
       <View style={styles.labelRow}>
         <Text style={styles.label}>{label}</Text>
-        {adornment ? <Text style={styles.adornment}>{adornment}</Text> : null}
+        {adornment ? (
+          <View style={styles.adornmentChip}>
+            <Text style={styles.adornment}>{adornment}</Text>
+          </View>
+        ) : null}
       </View>
 
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        multiline={multiline}
-        numberOfLines={multiline ? 3 : 1}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        placeholderTextColor={colors.textFaint}
+      <View
+        collapsable={false}
         style={[
-          styles.input,
-          multiline ? styles.multiline : null,
+          styles.shell,
+          multiline ? styles.shellMultiline : null,
           focused ? styles.focused : null,
           error ? styles.invalid : null,
-          inputStyle,
         ]}
-        {...inputProps}
-      />
+      >
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          multiline={multiline}
+          numberOfLines={multiline ? 3 : 1}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholderTextColor={colors.textFaint}
+          selectionColor={colors.primary}
+          style={[
+            styles.input,
+            multiline ? styles.multiline : null,
+            Platform.OS === 'web' ? styles.webInput : null,
+            inputStyle,
+          ]}
+          {...inputProps}
+        />
+      </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
@@ -67,24 +85,63 @@ export function Field({
 }
 
 const styles = StyleSheet.create({
-  wrapper: { gap: 6 },
-  labelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
-  label: { fontSize: 12, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.3 },
-  adornment: { fontSize: 12, color: colors.textFaint },
-  input: {
-    minHeight: 46,
+  wrapper: { gap: 7 },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingHorizontal: 2,
+  },
+  label: {
+    fontFamily: fonts.semibold,
+    fontSize: 10.5,
+    color: colors.textMuted,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  adornmentChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
+  },
+  adornment: { fontFamily: fonts.bold, fontSize: 10.5, color: colors.primary, letterSpacing: 0.4 },
+  shell: {
+    minHeight: 54,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'rgba(255, 255, 255, 0.82)',
     borderRadius: radii.md,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontSize: 15,
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    paddingHorizontal: spacing.lg,
+    justifyContent: 'center',
+    ...shadows.soft,
+  },
+  shellMultiline: {
+    minHeight: 104,
+    paddingVertical: spacing.md,
+    justifyContent: 'flex-start',
+  },
+  focused: {
+    borderColor: 'rgba(11, 110, 122, 0.55)',
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+  },
+  invalid: {
+    borderColor: 'rgba(201, 54, 43, 0.5)',
+    backgroundColor: 'rgba(201, 54, 43, 0.055)',
+  },
+  input: {
+    padding: 0,
+    fontFamily: fonts.regular,
+    fontSize: 15.5,
     color: colors.text,
   },
-  multiline: { minHeight: 84, textAlignVertical: 'top' },
-  focused: { borderColor: colors.primary },
-  invalid: { borderColor: colors.danger },
-  error: { fontSize: 12, color: colors.danger },
-  hint: { fontSize: 12, color: colors.textFaint },
+  // Browsers ring the actual input; the glass shell already shows focus.
+  webInput: {
+    outlineStyle: 'solid',
+    outlineWidth: 0,
+  },
+  multiline: { minHeight: 76, textAlignVertical: 'top' },
+  error: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.danger, lineHeight: 17, paddingHorizontal: 2 },
+  hint: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textMuted, lineHeight: 17, paddingHorizontal: 2 },
 });

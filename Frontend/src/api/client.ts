@@ -2,13 +2,16 @@
  * Thin fetch wrapper around the Hiram API.
  *
  * Responsibilities:
- *  - prefix every call with EXPO_PUBLIC_API_URL
+ *  - prefix every call with the resolved API base URL
  *  - attach `Authorization: Bearer <token>` via an injected getter, so this
  *    module never has to import the auth store (which would be a cycle)
  *  - unwrap the `{ data: ... }` envelope into a plain value
  *  - turn `{ error: { code, message, errors } }` into a typed ApiError
  *  - notify the app exactly once when the server says the token is dead
  */
+
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -37,7 +40,85 @@ export class ApiError extends Error {
 
 type TokenGetter = () => string | null;
 
-let apiBaseUrl = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+const DEV_API_PORT = '3000';
+
+function withoutTrailingSlashes(value: string): string {
+  return value.replace(/\/+$/, '');
+}
+
+function hostFromDevServerUrl(hostUri: string | null | undefined): string | null {
+  if (!hostUri) return null;
+
+  const authority = hostUri
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+    .split('/')[0] ?? '';
+  if (authority === '') return null;
+
+  const closeBracket = authority.indexOf(']');
+  const host = authority.startsWith('[') && closeBracket > 0
+    ? authority.slice(1, closeBracket)
+    : authority.split(':')[0] ?? '';
+  if (host === '') return null;
+
+  // Android emulators reach the host machine through 10.0.2.2, not localhost.
+  if (Platform.OS === 'android' && (host === 'localhost' || host === '127.0.0.1')) {
+    return '10.0.2.2';
+  }
+
+  return host;
+}
+
+function bracketed(host: string): string {
+  return host.includes(':') ? `[${host}]` : host;
+}
+
+/**
+ * SDK 58 can expose the dev server through a manifest that no longer carries
+ * `expoConfig.hostUri`. Try the known development host sources in order.
+ */
+function devServerHost(): string | null {
+  const expoGoConfig = Constants.expoGoConfig as { debuggerHost?: string } | null;
+  const candidates = [
+    Constants.expoConfig?.hostUri,
+    expoGoConfig?.debuggerHost,
+    Constants.experienceUrl,
+    Constants.linkingUri,
+  ];
+
+  for (const candidate of candidates) {
+    const host = hostFromDevServerUrl(candidate);
+    if (host) return host;
+  }
+
+  return null;
+}
+
+/**
+ * Resolve the API base URL without forcing phone users to keep editing .env.
+ *
+ *  - EXPO_PUBLIC_API_URL always wins.
+ *  - In development, derive the host from the Expo dev server. Expo Go on a
+ *    phone gets the PC's LAN IP, and the browser gets its own hostname.
+ *  - Production builds must provide EXPO_PUBLIC_API_URL.
+ */
+function resolveApiBaseUrl(): string {
+  const configured = withoutTrailingSlashes((process.env.EXPO_PUBLIC_API_URL ?? '').trim());
+  if (configured !== '') return configured;
+
+  if (!__DEV__) return '';
+
+  if (Platform.OS === 'web') {
+    const hostname = (globalThis as { location?: { hostname?: string } }).location?.hostname;
+    if (hostname) return `http://${bracketed(hostname)}:${DEV_API_PORT}/api`;
+  }
+
+  // In Expo Go, Metro's host is the PC's LAN IP. The Hiram API (Docker proxy
+  // or PHP server) runs on the same machine at port 3000.
+  const host = devServerHost();
+  return host ? `http://${bracketed(host)}:${DEV_API_PORT}/api` : '';
+}
+
+let apiBaseUrl = resolveApiBaseUrl();
 let getToken: TokenGetter = () => null;
 let onUnauthorized: ((error: ApiError) => void) | null = null;
 let unauthorizedInFlight = false;
@@ -60,13 +141,25 @@ export function setUnauthorizedHandler(handler: ((error: ApiError) => void) | nu
   unauthorizedInFlight = false;
 }
 
+/**
+ * Re-arm the forced-sign-out handler for a new session. Without this, a 401
+ * after signing back in during the same app run would be ignored.
+ */
+export function resetUnauthorizedState(): void {
+  unauthorizedInFlight = false;
+}
+
 export function getApiBaseUrl(): string {
   return apiBaseUrl;
 }
 
 function normalizeBaseUrl(): string {
   if (apiBaseUrl === '') {
-    throw new ApiError(0, 'not_configured', 'EXPO_PUBLIC_API_URL is not set. Copy .env.example to .env.');
+    throw new ApiError(
+      0,
+      'not_configured',
+      'The API URL is not configured. Set EXPO_PUBLIC_API_URL or run the app through the Expo dev server.',
+    );
   }
   return apiBaseUrl;
 }
@@ -130,7 +223,7 @@ async function request<T>(method: string, path: string, body?: RequestBody, quer
     throw new ApiError(
       0,
       'network_error',
-      'Cannot reach the server. Check that Apache and MySQL are running and that the API URL is correct.',
+      'Cannot reach the server. Check that the Hiram API is running (Docker or PHP) and that this device is on the same Wi-Fi as the server.',
     );
   }
 

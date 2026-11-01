@@ -20,7 +20,7 @@ final class AuthController
             ->string('name', 2, 80)
             ->email('email')
             ->string('password', 8, 100)
-            ->string('currency', 1, 8, false)
+            ->currency('currency', false, 'PHP')
             ->validate();
 
         if (User::findByEmail((string) $data['email']) !== null) {
@@ -80,7 +80,7 @@ final class AuthController
     {
         $data = (new Validator($request->body))
             ->string('name', 2, 80, false)
-            ->string('currency', 1, 8, false)
+            ->currency('currency', false)
             ->string('password', 8, 100, false)
             ->validate();
 

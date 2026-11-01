@@ -1,6 +1,11 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, radii, spacing } from '@/theme';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { tapHaptic } from '@/lib/haptics';
+import { colors, fonts, gradients, radii, spacing } from '@/theme';
+import { GlassPressable } from './GlassPressable';
+import { Check } from './icons';
+import { Text } from './Text';
 
 interface Option<T extends string> {
   value: T;
@@ -27,20 +32,32 @@ export function Segmented<T extends string>({
   const chips = options.map((option) => {
     const active = option.value === value;
     return (
-      <Pressable
+      <GlassPressable
         key={option.value}
-        accessibilityRole="button"
         accessibilityState={{ selected: active }}
-        onPress={() => onChange(option.value)}
-        style={({ pressed }) => [
+        onPress={() => {
+          tapHaptic();
+          onChange(option.value);
+        }}
+        radius={radii.pill}
+        contentStyle={[
           styles.chip,
           size === 'md' ? styles.chipMd : null,
           active ? styles.chipActive : null,
-          pressed ? styles.chipPressed : null,
         ]}
+        pressedStyle={styles.chipPressed}
       >
+        {active ? (
+          <LinearGradient
+            pointerEvents="none"
+            colors={gradients.lagoon}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
         <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{option.label}</Text>
-      </Pressable>
+      </GlassPressable>
     );
   });
 
@@ -64,40 +81,54 @@ interface ToggleProps {
 /** Simple labelled on/off pill (used for the "overdue only" filter). */
 export function TogglePill({ label, value, onChange }: ToggleProps): React.JSX.Element {
   return (
-    <Pressable
-      accessibilityRole="button"
+    <GlassPressable
       accessibilityState={{ selected: value }}
-      onPress={() => onChange(!value)}
-      style={({ pressed }) => [
-        styles.chip,
-        styles.chipMd,
-        value ? styles.chipDanger : null,
-        pressed ? styles.chipPressed : null,
-      ]}
+      onPress={() => {
+        tapHaptic();
+        onChange(!value);
+      }}
+      radius={radii.pill}
+      contentStyle={[styles.chip, styles.chipMd, value ? styles.chipDanger : null]}
+      pressedStyle={styles.chipPressed}
     >
-      <Text style={[styles.chipText, value ? styles.chipTextActive : null]}>
-        {value ? '✓ ' : ''}
-        {label}
-      </Text>
-    </Pressable>
+      {value ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={gradients.danger}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
+      <View style={styles.toggleContent}>
+        {value ? <Check size={14} color={colors.primaryText} strokeWidth={2.5} /> : null}
+        <Text style={[styles.chipText, value ? styles.chipTextActive : null]}>{label}</Text>
+      </View>
+    </GlassPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  scrollRow: { gap: spacing.sm, paddingRight: spacing.sm },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
+  scrollRow: { alignItems: 'flex-start', gap: spacing.sm, paddingRight: spacing.sm },
   chip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: 'rgba(255, 255, 255, 0.8)',
+    backgroundColor: 'rgba(255, 255, 255, 0.52)',
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingVertical: 7,
   },
-  chipMd: { paddingVertical: 9 },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipDanger: { backgroundColor: colors.danger, borderColor: colors.danger },
-  chipPressed: { opacity: 0.85 },
-  chipText: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted },
-  chipTextActive: { color: colors.primaryText },
+  chipMd: { paddingVertical: 9, paddingHorizontal: spacing.lg },
+  chipActive: {
+    borderColor: 'rgba(255, 255, 255, 0.42)',
+    backgroundColor: colors.primary,
+  },
+  chipDanger: {
+    borderColor: 'rgba(255, 255, 255, 0.42)',
+    backgroundColor: colors.danger,
+  },
+  chipPressed: { opacity: 0.82, transform: [{ scale: 0.98 }] },
+  chipText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.textMuted },
+  chipTextActive: { color: colors.primaryText, fontFamily: fonts.bold },
+  toggleContent: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Config\Database;
 use App\Core\ApiException;
 use App\Core\Request;
 use App\Core\Response;
@@ -55,13 +56,27 @@ final class DebtorController
             throw ApiException::notFound('Debtor not found.');
         }
 
-        $data = (new Validator($request->body))
-            ->string('name', 2, 80, false)
+        $body = $request->body;
+        $hasName = array_key_exists('name', $body);
+
+        $data = (new Validator($body))
+            ->string('name', 2, 80, $hasName)
             ->string('phone', 0, 30, false)
             ->string('note', 0, 500, false)
             ->validate();
 
-        Debtor::update($id, $userId, array_filter($data, static fn ($value): bool => $value !== null));
+        // Keep explicit nulls so a client can clear a phone or note; only
+        // update the fields that were actually sent.
+        $updates = [];
+        foreach (['name', 'phone', 'note'] as $field) {
+            if (array_key_exists($field, $body)) {
+                $updates[$field] = $data[$field] ?? null;
+            }
+        }
+
+        if ($updates !== []) {
+            Debtor::update($id, $userId, $updates);
+        }
 
         /** @var array<string,mixed> $debtor */
         $debtor = Debtor::find($id, $userId);
@@ -74,17 +89,30 @@ final class DebtorController
         $id = $request->paramInt('id');
         $userId = $request->userId();
 
-        if (Debtor::find($id, $userId) === null) {
-            throw ApiException::notFound('Debtor not found.');
-        }
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
 
-        if (!Debtor::softDelete($id, $userId)) {
-            throw ApiException::notFound('Debtor not found.');
-        }
+        try {
+            if (Debtor::find($id, $userId) === null) {
+                throw ApiException::notFound('Debtor not found.');
+            }
 
-        // Their open debts disappear with them, otherwise they would linger in
-        // the totals with no owner to pay them off.
-        $debtsRemoved = Debt::softDeleteForDebtor($id, $userId);
+            if (!Debtor::softDelete($id, $userId)) {
+                throw ApiException::notFound('Debtor not found.');
+            }
+
+            // Their open debts disappear with them, otherwise they would
+            // linger in the totals with no owner to pay them off.
+            $debtsRemoved = Debt::softDeleteForDebtor($id, $userId);
+
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            throw $e;
+        }
 
         return Response::ok(['id' => $id, 'deleted' => true, 'debtsRemoved' => $debtsRemoved]);
     }

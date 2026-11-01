@@ -88,6 +88,23 @@ final class Debt extends Model
     }
 
     /**
+     * Lock a debt row for the rest of the current transaction. Callers must
+     * wrap this in a transaction, otherwise MySQL releases the lock at once.
+     *
+     * @return array<string,mixed>|null
+     */
+    public static function findForUpdate(int $id, int $userId): ?array
+    {
+        $statement = static::db()->prepare(
+            'SELECT * FROM debts WHERE id = ? AND user_id = ? AND deleted_at IS NULL FOR UPDATE'
+        );
+        $statement->execute([$id, $userId]);
+        $row = $statement->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    /**
      * @return array<string,mixed>|null
      */
     public static function findWithTrashed(int $id, int $userId): ?array

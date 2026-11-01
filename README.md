@@ -1,2 +1,280 @@
 # Mobile-App---Hiram
 Hiram is a simple everyday term focusing on managing money owed to you.
+
+The app is an Expo SDK 58 / React Native 0.88 client backed by a small PHP 8.2
+API and a MySQL 8 database. Docker runs the whole stack with one command;
+XAMPP remains supported for local PHP development.
+
+## Stack
+
+- **Frontend:** Expo, React Native, Expo Router
+- **Backend:** PHP 8.2, PDO MySQL
+- **Database:** MySQL 8 (Docker) or XAMPP MySQL
+- **Web server:** nginx serves the Expo web build and proxies `/api`
+
+## Run with Docker (recommended)
+
+### Requirements
+
+- Docker Desktop with the WSL 2 backend enabled
+- Node.js 22.13 or newer, only for Expo Go or host-side Expo web development
+
+### First run
+
+```powershell
+docker compose up -d --build
+```
+
+The stack starts MySQL, waits for it to become healthy, runs the schema
+installer, starts the PHP API, and serves the web build on:
+
+```text
+http://localhost:3000
+```
+
+The installer container exits with code 0 after setup; that is expected.
+
+Demo account:
+
+```text
+demo@hiram.app
+password123
+```
+
+Health check (through the nginx API proxy):
+
+```text
+http://localhost:3000/api/health
+```
+
+### What runs
+
+- `db` - MySQL 8, internal only, data stored in the `hiram_db` volume
+- `installer` - applies the schema and demo seed once, then exits
+- `backend` - PHP 8.2 + Apache, internal only, DocumentRoot is `public/`
+- `frontend` - nginx serving the Expo web build and proxying `/api` to backend
+
+Only port **3000** is published to the host. MySQL and PHP are not exposed
+directly. The browser talks to the API through the same origin (`/api`), so the
+web app also works over the LAN at `http://<your-lan-ip>:3000`.
+
+This stack is for local development. Port 3000 is published on all interfaces
+so phones can reach it; do not expose it to the public internet or reuse these
+database credentials in production.
+
+The Docker image intentionally excludes `Backend/.env`; the container reads its
+database settings from `docker-compose.yml`. The `Backend/.env` file is used
+only by the non-Docker workflow.
+
+### Everyday commands
+
+```powershell
+docker compose ps -a                # show services and installer exit code
+docker compose logs -f installer    # first-run schema output and credentials
+docker compose logs -f backend
+docker compose logs -f frontend
+
+docker compose up -d --build        # rebuild after code changes
+
+# Re-run the idempotent installer (safe on an existing database)
+docker compose run --rm installer php database/install.php
+
+docker compose down                 # stop, keep the database volume
+docker compose down -v              # stop and delete the database
+docker compose up -d --build        # fresh database + demo seed
+```
+
+Database data persists in the Compose volume (`mahiram_hiram_db` for this
+folder). `docker compose down -v` is destructive: it deletes that volume and
+the next start reseeds the demo data.
+
+### Expo web with hot reload
+
+Keep the Docker stack running and start Expo on the host:
+
+```powershell
+cd Frontend
+npm install
+npm run web
+```
+
+The web app opens at `http://localhost:8081` and calls the Docker API proxy on
+port 3000 of the same host. The Docker frontend on port 3000 serves the
+production-style static build; both can run at the same time.
+
+Do not run the XAMPP PHP server on port 3000 while the Docker stack is up.
+
+## Run on Android and iPhone with Expo Go
+
+The native app runs inside Expo Go while Docker (or the XAMPP PHP server)
+provides the API. The phone and PC must be on the same Wi-Fi network.
+
+Requirements:
+
+- Docker Desktop with the stack running, or the XAMPP PHP API
+- Node.js 22.13 or newer
+- Expo Go with SDK 58 support on Android and iPhone
+- Windows Firewall allowing inbound TCP **3000** (Docker web/API) and **8081**
+  (Expo Metro)
+
+Start Expo in LAN mode from `Frontend`:
+
+```powershell
+npx expo start --lan
+```
+
+Then:
+
+- Android: open Expo Go and scan the QR code.
+- iPhone: scan the QR code with the Camera app and allow Local Network access.
+
+The app derives the API host from the Expo dev server, so the phone calls:
+
+```text
+http://<your-pc-lan-ip>:3000/api
+```
+
+The Profile tab shows the resolved API base URL, which is the quickest way to
+confirm the phone picked the right address.
+
+This project targets Expo SDK 58. Store versions of Expo Go can lag a new SDK
+by a few weeks. If Expo Go reports an SDK mismatch, update it. Android SDK 58
+Expo Go builds are also available from <https://expo.dev/go>. On iPhone, use
+the App Store Expo Go once it supports SDK 58, or a TestFlight/EAS Go build with
+an Apple Developer account.
+
+### API URL override
+
+No `.env` edit is needed when your PC's IP changes. If you need a fixed
+override, uncomment and set `EXPO_PUBLIC_API_URL` in `Frontend/.env`:
+
+```text
+EXPO_PUBLIC_API_URL=http://192.168.0.102:3000/api
+```
+
+For host-side web development against the Docker proxy, this also works:
+
+```text
+EXPO_PUBLIC_API_URL=http://localhost:3000/api
+```
+
+## Windows Firewall and network
+
+Allow inbound TCP **3000** for the API and **8081** for Expo Metro:
+
+```powershell
+New-NetFirewallRule -DisplayName "Hiram API 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private
+New-NetFirewallRule -DisplayName "Expo Metro 8081" -Direction Inbound -Protocol TCP -LocalPort 8081 -Action Allow -Profile Private
+```
+
+On a trusted home network, set the Ethernet adapter to the Private profile if it
+is currently Public:
+
+```powershell
+Set-NetConnectionProfile -InterfaceAlias "Ethernet" -NetworkCategory Private
+```
+
+If Expo picks the WSL virtual adapter instead of the Wi-Fi/Ethernet address,
+force the LAN address before starting:
+
+```powershell
+$env:REACT_NATIVE_PACKAGER_HOSTNAME = "192.168.0.102"
+npx expo start --lan
+```
+
+Verify the phone can reach the API by opening this in its browser:
+
+```text
+http://<your-pc-lan-ip>:3000/api/health
+```
+
+## Run without Docker (XAMPP)
+
+Use this when Docker is unavailable or when you want to work on the PHP code
+with the built-in server.
+
+1. Start MySQL from the XAMPP Control Panel.
+2. Make sure `Backend\.env` exists and matches your database settings.
+3. Run the database installer once.
+4. Start the PHP API on port 3000.
+5. Start the Expo app.
+
+```powershell
+cd Backend
+
+# Create Backend\.env from the template if it does not exist yet.
+Copy-Item .env.example .env
+
+# Create the database, tables, and demo data.
+php database\install.php
+
+# Start the API on all interfaces so phones can reach it.
+php -S 0.0.0.0:3000 -t public public/index.php
+```
+
+If `php` is not on your PATH, use the XAMPP binary. For this machine:
+
+```powershell
+& "E:\Xampp\Files\php\php.exe" database\install.php
+& "E:\Xampp\Files\php\php.exe" -S 0.0.0.0:3000 -t public public/index.php
+```
+
+The installer is safe to run again: existing data is left alone unless you pass
+`--fresh`, which drops the database first.
+
+```powershell
+# Destructive: drop the database and reseed the demo data.
+php database\install.php --fresh
+```
+
+Then start the web app from `Frontend`:
+
+```powershell
+npm install
+npm run web
+```
+
+The web app opens at `http://localhost:8081` and calls the API on port 3000 of
+the same host.
+
+The XAMPP defaults are `127.0.0.1:3306`, database `hiram_db`, user `root`, and a
+blank password. If your installation differs, edit the `DB_*` values in
+`Backend\.env`.
+
+If you serve `Backend\public` through XAMPP Apache instead of the PHP built-in
+server, set `EXPO_PUBLIC_API_URL` to that Apache URL and keep `APP_URL` in
+`Backend\.env` in sync.
+
+## Troubleshooting
+
+- **Docker Desktop is unable to start:** enable the Windows Virtual Machine
+  Platform and WSL 2, then reboot. In an elevated PowerShell:
+  `wsl --install --no-distribution`. Confirm with `wsl -l -v` and
+  `docker info --format '{{.ServerVersion}}'`.
+- **Port 3000 is already in use:** stop the XAMPP PHP server or any other
+  process on that port before `docker compose up`. Check with
+  `Get-NetTCPConnection -State Listen -LocalPort 3000`.
+- **Docker changes are not showing:** images copy the source at build time.
+  Re-run `docker compose up -d --build backend frontend`.
+- **Installer failed:** inspect `docker compose logs installer`, fix the database
+  settings in `docker-compose.yml`, then run
+  `docker compose run --rm installer php database/install.php`.
+- **Need a clean database:** `docker compose down -v` then
+  `docker compose up -d --build`. This deletes the Docker database volume.
+- **Cannot reach the server (non-Docker):** confirm MySQL and the PHP API are
+  running, then open `http://localhost:3000/api/health` on the PC.
+- **Phone cannot connect:** check that both devices are on the same Wi-Fi, the
+  firewall rules exist, and the network profile is Private. Guest Wi-Fi with
+  client isolation will block phone-to-PC traffic.
+- **The app shows the wrong API host:** open the Profile tab and check the API
+  connection row. Set `EXPO_PUBLIC_API_URL` if the detected address is wrong.
+- **Expo Go reports an SDK mismatch:** update Expo Go; this project targets
+  SDK 58.
+- **Phone shows a network error after the PC sleeps:** wake the PC and restart
+  Docker Desktop or the PHP API if needed.
+- **Using an Expo tunnel:** `npx expo start --tunnel` only tunnels Metro, not
+  the API. Use LAN mode, or point `EXPO_PUBLIC_API_URL` at a separately
+  tunneled HTTPS API.
+- **Expo Go icon:** Expo Go shows its own icon on the home screen. The custom
+  Hiram icon and splash screen in `Frontend\assets` are used by standalone
+  Android/iOS builds.

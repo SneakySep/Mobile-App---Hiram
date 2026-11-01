@@ -1,8 +1,9 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
-import { colors, spacing } from '@/theme';
+import { colors, fonts, spacing } from '@/theme';
 import { formatMoney } from '@/lib/format';
+import { Text } from './Text';
 
 interface SectionProps {
   title?: string;
@@ -71,23 +72,46 @@ export function Money({
 }
 
 const styles = StyleSheet.create({
-  wrapper: { gap: spacing.sm },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  wrapper: { gap: spacing.sm + 2 },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingHorizontal: 2,
+  },
   title: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.9,
+    fontFamily: fonts.bold,
+    fontSize: 10.5,
+    letterSpacing: 1.15,
     textTransform: 'uppercase',
     color: colors.textMuted,
     flex: 1,
   },
   flex: { flex: 1 },
   body: { gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  rowLabel: { fontSize: 13, color: colors.textMuted, flexShrink: 1 },
-  rowValue: { fontSize: 14, color: colors.text, fontWeight: '600', textAlign: 'right' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: 3,
+  },
+  rowLabel: { fontFamily: fonts.regular, fontSize: 13.5, color: colors.textMuted, flexShrink: 1 },
+  rowValue: {
+    fontFamily: fonts.semibold,
+    fontSize: 14.5,
+    color: colors.text,
+    textAlign: 'right',
+    flexShrink: 1,
+  },
   rowMoney: { fontVariant: ['tabular-nums'] },
   danger: { color: colors.danger },
-  muted: { color: colors.textMuted, fontWeight: '400' },
-  money: { fontSize: 15, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] },
+  muted: { color: colors.textMuted },
+  money: {
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+  },
 });

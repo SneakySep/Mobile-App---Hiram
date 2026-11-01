@@ -1,0 +1,24 @@
+# Backend is not a web root: only /public may be served.
+#
+# If Apache's document root is htdocs (the XAMPP default), requests like
+# /Backend/.env or /Backend/database/schema.sql would otherwise be readable
+# as plain files. Allow the public front controller and deny everything else.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    RewriteRule ^public(/|$) - [L]
+    RewriteRule ^ - [F]
+</IfModule>
+
+# Fallback for installs where mod_rewrite is unavailable.
+<IfModule !mod_rewrite.c>
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</IfModule>
+
+Options -Indexes

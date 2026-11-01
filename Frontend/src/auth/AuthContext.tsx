@@ -11,7 +11,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient } from '@tanstack/react-query';
-import { ApiError, configureApi, setUnauthorizedHandler } from '@/api/client';
+import { ApiError, configureApi, resetUnauthorizedState, setUnauthorizedHandler } from '@/api/client';
 import { authApi, type SignInInput, type SignUpInput } from '@/api/auth';
 import type { User } from '@/api/types';
 import { clearToken, loadToken, peekToken, saveToken } from '@/lib/tokenStore';
@@ -102,13 +102,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
       setUser(me);
       setStatus('signedIn');
     } catch (error) {
-      // A 401 here is handled by the unauthorized hook; anything else (server
-      // down) should not destroy a token that is probably still valid.
-      if (error instanceof ApiError && error.status !== 0) {
-        await hardSignOut();
+      // Only a 401 means the token is dead. A network blip or a server error
+      // must not destroy a token that is probably still valid.
+      if (error instanceof ApiError && error.status === 401) {
+        await hardSignOut(error.message || 'Your session has expired. Please sign in again.');
       } else {
         setStatus('signedOut');
-        setSignedOutReason('Cannot reach the server right now. Check the backend and try again.');
+        setSignedOutReason(
+          error instanceof ApiError && error.isNetwork
+            ? 'Cannot reach the server right now. Check the backend and try again.'
+            : 'Cannot verify your session right now. Check the server, then reload the app.',
+        );
       }
     }
   }, [hardSignOut]);
@@ -124,6 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
     async (input: SignInInput) => {
       const session = await authApi.signIn(input);
       await saveToken(session.token);
+      resetUnauthorizedState();
       queryClient.clear();
       setUser(session.user);
       setStatus('signedIn');
@@ -135,6 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
   const signUp = useCallback(async (input: SignUpInput) => {
     const session = await authApi.signUp(input);
     await saveToken(session.token);
+    resetUnauthorizedState();
     queryClient.clear();
     setUser(session.user);
     setStatus('signedIn');

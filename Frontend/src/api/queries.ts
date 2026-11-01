@@ -83,10 +83,19 @@ export function useUpdateDebt(id: number) {
 }
 
 export function useDeleteDebt() {
-  const invalidate = useMoneyInvalidation();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => debtsApi.remove(id),
-    onSuccess: () => invalidate(),
+    onSuccess: () => {
+      // Do not refetch a detail query we just deleted; the cache entry is left
+      // to be garbage collected while the route transitions back to the list.
+      void queryClient.invalidateQueries({ queryKey: ['stats'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['debts'],
+        predicate: (query) => query.queryKey[1] !== 'detail',
+      });
+      void queryClient.invalidateQueries({ queryKey: ['debtors'] });
+    },
   });
 }
 
@@ -145,10 +154,19 @@ export function useUpdateDebtor(id: number) {
 }
 
 export function useDeleteDebtor() {
-  const invalidate = useMoneyInvalidation();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => debtorsApi.remove(id),
-    onSuccess: () => invalidate(),
+    onSuccess: () => {
+      // Keep the deleted person's detail cache untouched so the route can
+      // finish dismissing without firing a guaranteed 404.
+      void queryClient.invalidateQueries({ queryKey: ['stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['debts'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['debtors'],
+        predicate: (query) => query.queryKey[1] !== 'detail',
+      });
+    },
   });
 }
 

@@ -4,15 +4,20 @@
  */
 
 import React from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
+import { AuroraBackdrop } from '@/components/AuroraBackdrop';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
+import { GlassSurface } from '@/components/Glass';
+import { Text } from '@/components/Text';
+import { Server, ShieldCheck, TriangleAlert } from '@/components/icons';
 import { email as validateEmail, required, mergeErrors, type FieldErrors } from '@/lib/validation';
-import { colors, radii, spacing } from '@/theme';
+import { colors, fonts, gradients, radii, shadows, spacing } from '@/theme';
 
 export default function LoginScreen(): React.JSX.Element {
   const { signIn, signedOutReason, consumeSignedOutReason } = useAuth();
@@ -55,48 +60,99 @@ export default function LoginScreen(): React.JSX.Element {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <AuroraBackdrop variant="auth" />
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        enabled={Platform.OS === 'ios'}
+        behavior="padding"
       >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="always"
+          keyboardDismissMode="on-drag"
+        >
           <View style={styles.brandBlock}>
+            <View style={styles.brandMarkShadow}>
+              <View style={styles.brandMark}>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={gradients.lagoon}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['rgba(255, 255, 255, 0.4)', 'rgba(255, 255, 255, 0)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <Text style={styles.brandGlyph}>H</Text>
+              </View>
+            </View>
             <Text style={styles.brand}>Hiram</Text>
-            <Text style={styles.tagline}>Track what you lent. See what is still owed.</Text>
+            <Text style={styles.tagline}>Your private lending ledger.</Text>
           </View>
 
           {signedOutReason !== null ? (
             <View style={styles.notice}>
+              <TriangleAlert size={17} color={colors.warning} strokeWidth={2} />
               <Text style={styles.noticeText}>{signedOutReason}</Text>
             </View>
           ) : null}
 
-          <View style={styles.form}>
-            <Field
-              label="Email"
-              value={emailValue}
-              onChangeText={setEmailValue}
-              error={errors.email}
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              placeholder="you@example.com"
-            />
-            <Field
-              label="Password"
-              value={passwordValue}
-              onChangeText={setPasswordValue}
-              error={errors.password}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="password"
-              placeholder="••••••••"
-              onSubmitEditing={() => void onSubmit()}
-            />
+          <GlassSurface
+            radius={radii.xxl}
+            tone="strong"
+            style={styles.formSurface}
+            contentStyle={styles.formCard}
+          >
+            <View style={styles.formHeader}>
+              <Text style={styles.formTitle}>Welcome back</Text>
+              <Text style={styles.formSubtitle}>Sign in to see what is still owed.</Text>
+            </View>
 
-            {formError !== null ? <Text style={styles.formError}>{formError}</Text> : null}
+            <View style={styles.form}>
+              <Field
+                label="Email"
+                value={emailValue}
+                onChangeText={setEmailValue}
+                error={errors.email}
+                autoCapitalize="none"
+                autoComplete="email"
+                keyboardType="email-address"
+                placeholder="you@example.com"
+              />
+              <Field
+                label="Password"
+                value={passwordValue}
+                onChangeText={setPasswordValue}
+                error={errors.password}
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete="password"
+                placeholder="••••••••"
+                onSubmitEditing={() => void onSubmit()}
+              />
 
-            <Button label="Sign in" fullWidth loading={submitting} onPress={() => void onSubmit()} />
+              {formError !== null ? (
+                <View style={styles.formErrorRow}>
+                  <TriangleAlert size={15} color={colors.danger} strokeWidth={2} />
+                  <Text style={styles.formError}>{formError}</Text>
+                </View>
+              ) : null}
+
+              <Button label="Sign in" fullWidth loading={submitting} onPress={() => void onSubmit()} />
+            </View>
+          </GlassSurface>
+
+          <View style={styles.trustRow}>
+            <ShieldCheck size={14} color={colors.textMuted} strokeWidth={1.9} />
+            <Text style={styles.trustText}>Private by design</Text>
+            <View style={styles.trustDot} />
+            <Server size={14} color={colors.textMuted} strokeWidth={1.9} />
+            <Text style={styles.trustText}>Self-hosted</Text>
           </View>
 
           <View style={styles.footer}>
@@ -116,27 +172,89 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: {
     flexGrow: 1,
-    justifyContent: 'center',
     padding: spacing.xl,
+    paddingTop: spacing.xxxl,
+    paddingBottom: spacing.xxl,
     gap: spacing.lg,
     maxWidth: 460,
     width: '100%',
     alignSelf: 'center',
   },
-  brandBlock: { alignItems: 'center', gap: spacing.xs, marginBottom: spacing.md },
-  brand: { fontSize: 32, fontWeight: '800', letterSpacing: 1.2, color: colors.primary },
-  tagline: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
+  brandBlock: { alignItems: 'center', gap: 2, marginBottom: spacing.sm },
+  brandMarkShadow: {
+    width: 68,
+    height: 68,
+    borderRadius: 24,
+    marginBottom: spacing.md,
+    ...shadows.glow,
+  },
+  brandMark: {
+    flex: 1,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.45)',
+  },
+  brandGlyph: { fontFamily: fonts.displayBold, fontSize: 34, color: colors.primaryText },
+  brand: { fontFamily: fonts.displayBold, fontSize: 38, letterSpacing: -1.2, color: colors.text },
+  tagline: {
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    color: colors.textMuted,
+    letterSpacing: 0.1,
+  },
   notice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
     backgroundColor: colors.warningSoft,
-    borderColor: colors.border,
+    borderColor: 'rgba(255, 255, 255, 0.62)',
     borderWidth: 1,
     borderRadius: radii.md,
     padding: spacing.md,
   },
-  noticeText: { fontSize: 13, color: colors.warning, lineHeight: 19 },
+  noticeText: { flex: 1, fontFamily: fonts.regular, fontSize: 12.5, color: colors.warning, lineHeight: 18 },
+  formSurface: { width: '100%' },
+  formCard: { padding: spacing.xl, gap: spacing.lg },
+  formHeader: { gap: 3, marginBottom: spacing.lg },
+  formTitle: {
+    fontFamily: fonts.displayBold,
+    fontSize: 27,
+    lineHeight: 33,
+    letterSpacing: -0.7,
+    color: colors.text,
+  },
+  formSubtitle: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
   form: { gap: spacing.md },
-  formError: { fontSize: 13, color: colors.danger },
-  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: spacing.md },
-  footerText: { fontSize: 14, color: colors.textMuted },
-  link: { fontSize: 14, fontWeight: '700', color: colors.primary },
+  formErrorRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    padding: spacing.sm + 2,
+    borderRadius: radii.sm,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(201, 54, 43, 0.16)',
+  },
+  formError: { flex: 1, fontFamily: fonts.medium, fontSize: 12.5, color: colors.danger, lineHeight: 18 },
+  trustRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    flexWrap: 'wrap',
+  },
+  trustText: { fontFamily: fonts.regular, fontSize: 11.5, color: colors.textMuted },
+  trustDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.textFaint,
+    marginHorizontal: 4,
+  },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: spacing.xs },
+  footerText: { fontFamily: fonts.regular, fontSize: 13.5, color: colors.textMuted },
+  link: { fontFamily: fonts.bold, fontSize: 13.5, color: colors.primary },
 });

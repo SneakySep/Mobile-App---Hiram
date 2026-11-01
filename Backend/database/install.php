@@ -5,6 +5,10 @@ declare(strict_types=1);
 /**
  * One-shot installer: creates the database + tables and seeds a demo account.
  *
+ * Docker (runs against the compose database):
+ *   docker compose run --rm installer php database/install.php
+ *
+ * XAMPP:
  *   cd Backend
  *   E:\Xampp\Files\php\php.exe database\install.php
  *   E:\Xampp\Files\php\php.exe database\install.php --fresh   (drops DB first)
@@ -164,5 +168,6 @@ if ($existing === 0) {
 }
 
 echo "\nDone.\n";
-echo "API base URL: http://localhost/MA%20Hiram/Backend/public\n";
+$appUrl = Env::get('APP_URL', 'http://localhost:3000/api') ?? 'http://localhost:3000/api';
+echo "API base URL: {$appUrl}\n";
 echo "Sign in with {$demoEmail} / {$demoPassword}\n";

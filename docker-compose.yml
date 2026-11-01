@@ -1,0 +1,64 @@
+x-backend: &backend
+  build:
+    context: ./Backend
+  image: hiram-backend
+  environment:
+    APP_DEBUG: "true"
+    APP_URL: http://localhost:3000/api
+    DB_HOST: db
+    DB_PORT: "3306"
+    DB_NAME: hiram_db
+    DB_USER: root
+    DB_PASS: hiramroot
+    TOKEN_TTL_DAYS: "30"
+    CORS_ORIGIN: "*"
+
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: --default-time-zone=+08:00
+    environment:
+      MYSQL_ROOT_PASSWORD: hiramroot
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: hiram_db
+    volumes:
+      - hiram_db:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysql -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD -e 'SELECT 1' >/dev/null 2>&1",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  installer:
+    <<: *backend
+    command: php database/install.php
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    <<: *backend
+    depends_on:
+      installer:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./Frontend
+      args:
+        EXPO_PUBLIC_API_URL: /api
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  hiram_db:

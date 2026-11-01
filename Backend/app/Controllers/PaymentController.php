@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Config\Database;
 use App\Core\ApiException;
 use App\Core\Request;
 use App\Core\Response;
@@ -47,24 +48,38 @@ final class PaymentController
             ->string('note', 0, 300, false)
             ->validate();
 
-        $this->service->assertPaymentFits($debtId, $userId, (string) $data['amount']);
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
 
-        $id = Payment::create($userId, [
-            'debt_id' => $debtId,
-            'amount' => $data['amount'],
-            'method' => $data['method'] ?? 'cash',
-            'paid_at' => $data['paidAt'] ?? date('Y-m-d H:i:s'),
-            'note' => $data['note'],
-        ]);
+        try {
+            $this->service->assertPaymentFits($debtId, $userId, (string) $data['amount']);
 
-        Debt::refreshStatus($debtId, $userId);
+            $id = Payment::create($userId, [
+                'debt_id' => $debtId,
+                'amount' => $data['amount'],
+                'method' => $data['method'] ?? 'cash',
+                'paid_at' => $data['paidAt'] ?? date('Y-m-d H:i:s'),
+                'note' => $data['note'],
+            ]);
 
-        /** @var array<string,mixed> $payment */
-        $payment = Payment::find($id, $userId);
+            Debt::refreshStatus($debtId, $userId);
+
+            /** @var array<string,mixed> $payment */
+            $payment = Payment::find($id, $userId);
+            $debt = Debt::find($debtId, $userId);
+
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            throw $e;
+        }
 
         return Response::created([
             'payment' => $payment,
-            'debt' => Debt::find($debtId, $userId),
+            'debt' => $debt,
         ]);
     }
 
@@ -81,17 +96,38 @@ final class PaymentController
             throw ApiException::notFound('Payment not found.');
         }
 
-        if (!Payment::softDelete($id, $userId)) {
-            throw ApiException::notFound('Payment not found.');
-        }
-
         $debtId = (int) $payment['debtId'];
-        Debt::refreshStatus($debtId, $userId);
+
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+
+        try {
+            // Lock the debt so a new payment cannot slip in between undoing
+            // this one and recomputing the status.
+            if (Debt::findForUpdate($debtId, $userId) === null) {
+                throw ApiException::notFound('Debt not found.');
+            }
+
+            if (!Payment::softDelete($id, $userId)) {
+                throw ApiException::notFound('Payment not found.');
+            }
+
+            Debt::refreshStatus($debtId, $userId);
+            $debt = Debt::find($debtId, $userId);
+
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            throw $e;
+        }
 
         return Response::ok([
             'id' => $id,
             'deleted' => true,
-            'debt' => Debt::find($debtId, $userId),
+            'debt' => $debt,
         ]);
     }
 }

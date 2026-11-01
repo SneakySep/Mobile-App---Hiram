@@ -59,6 +59,14 @@ export const dateOnly = (value: string): string | null => {
   return null;
 };
 
+/** Three-letter ISO-style currency code, e.g. PHP. */
+export const currency = (value: string): string | null => {
+  const trimmed = value.trim();
+  if (trimmed === '') return 'Currency is required.';
+  if (!/^[A-Za-z]{3}$/.test(trimmed)) return 'Use a 3-letter code, e.g. PHP.';
+  return null;
+};
+
 export const phone = (value: string): string | null => {
   const trimmed = value.trim();
   if (trimmed === '') return null;

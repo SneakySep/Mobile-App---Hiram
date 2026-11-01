@@ -61,8 +61,15 @@ export default function EditPersonScreen(): React.JSX.Element {
 
   return (
     <Screen
+      backdrop="detail"
       loading={isLoading && !debtor}
-      header={<ScreenHeader title="Edit person" left={<BackButton onPress={() => router.back()} />} />
+      header={
+        <ScreenHeader
+          eyebrow="Edit contact"
+          title="Edit person"
+          subtitle={debtor?.phone ?? null}
+          left={<BackButton onPress={() => router.back()} />}
+        />
       }
       footer={
         <Button
@@ -74,7 +81,7 @@ export default function EditPersonScreen(): React.JSX.Element {
         />
       }
     >
-      <Card style={styles.gap}>
+      <Card style={styles.gap} tone="strong">
         <Field
           label="Name"
           value={name}

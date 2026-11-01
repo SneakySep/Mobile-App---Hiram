@@ -4,15 +4,17 @@
  */
 
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ApiError } from '@/api/client';
 import { Button, Card } from '@/components/Button';
 import { Field } from '@/components/Field';
-import { Screen, ScreenHeader } from '@/components/Screen';
+import { BackButton, Screen, ScreenHeader } from '@/components/Screen';
+import { Text } from '@/components/Text';
+import { UserPlus } from '@/components/icons';
 import { useCreateDebtor } from '@/api/queries';
 import { maxLength, mergeErrors, phone as validatePhone, required, type FieldErrors } from '@/lib/validation';
-import { spacing } from '@/theme';
+import { colors, fonts, radii, spacing } from '@/theme';
 
 export default function NewPersonScreen(): React.JSX.Element {
   const router = useRouter();
@@ -54,7 +56,15 @@ export default function NewPersonScreen(): React.JSX.Element {
 
   return (
     <Screen
-      header={<ScreenHeader title="Add a person" subtitle="Someone you lend money to." />}
+      backdrop="detail"
+      header={
+        <ScreenHeader
+          eyebrow="New contact"
+          title="Add a person"
+          subtitle="Someone you lend money to."
+          left={<BackButton onPress={() => router.back()} />}
+        />
+      }
       footer={
         <Button
           label={createDebtor.isPending ? 'Saving…' : 'Save person'}
@@ -65,7 +75,16 @@ export default function NewPersonScreen(): React.JSX.Element {
         />
       }
     >
-      <Card style={styles.gap}>
+      <Card style={styles.gap} tone="strong">
+        <View style={styles.heading}>
+          <View style={styles.headingIcon}>
+            <UserPlus size={18} color={colors.primary} strokeWidth={1.9} />
+          </View>
+          <View style={styles.headingText}>
+            <Text style={styles.headingTitle}>Person details</Text>
+            <Text style={styles.headingSubtitle}>Only the name is required.</Text>
+          </View>
+        </View>
         <Field
           label="Name"
           value={name}
@@ -91,4 +110,18 @@ export default function NewPersonScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   gap: { gap: spacing.md },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
+  headingIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headingText: { flex: 1, gap: 1 },
+  headingTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
+  headingSubtitle: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },
 });

@@ -1,24 +1,43 @@
 /**
  * Profile & settings. Edits name/currency through PUT /auth/profile, then
- * refreshes the session user so the currency everywhere updates. Everything
- * shown under "at a glance" comes from the same stats query as the dashboard.
+ * refreshes the session user so the currency everywhere updates. Technical
+ * connection details live behind "Developer info" instead of on the main page.
  */
 
 import React from 'react';
-import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Button, Card } from '@/components/Button';
+import { Segmented } from '@/components/Choice';
 import { Field } from '@/components/Field';
+import { HeroSheen } from '@/components/Glass';
 import { Section } from '@/components/Section';
 import { Screen, ScreenHeader } from '@/components/Screen';
 import { StatTile } from '@/components/Stats';
+import { Text } from '@/components/Text';
+import {
+  BadgeCheck,
+  ChevronDown,
+  CircleUserRound,
+  ExternalLink,
+  Heart,
+  LogOut,
+  Server,
+  ShieldCheck,
+  WalletCards,
+} from '@/components/icons';
 import { ApiError, getApiBaseUrl } from '@/api/client';
 import { useStats, useUpdateProfile } from '@/api/queries';
 import { useAuth } from '@/auth/AuthContext';
-import { maxLength, mergeErrors, required, type FieldErrors } from '@/lib/validation';
+import { confirmAction } from '@/lib/dialogs';
+import { errorHaptic, successHaptic, tapHaptic } from '@/lib/haptics';
+import { currency as validateCurrency, maxLength, mergeErrors, required, type FieldErrors } from '@/lib/validation';
 import { formatMoney } from '@/lib/format';
-import { colors, radii, spacing } from '@/theme';
+import { colors, fonts, gradients, radii, shadows, spacing } from '@/theme';
 
 const SUGGESTED_CURRENCIES = ['PHP', 'USD', 'EUR', 'JPY'];
+const CURRENCY_OPTIONS = SUGGESTED_CURRENCIES.map((code) => ({ value: code, label: code }));
+type IconComponent = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
 export default function ProfileScreen(): React.JSX.Element {
   const { user, currency, signOut, refreshUser } = useAuth();
@@ -30,6 +49,7 @@ export default function ProfileScreen(): React.JSX.Element {
   const [nameDraft, setNameDraft] = React.useState<string | null>(null);
   const [currencyDraft, setCurrencyDraft] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<FieldErrors>({});
+  const [developerOpen, setDeveloperOpen] = React.useState(false);
 
   const name = nameDraft ?? user?.name ?? '';
   const currencyValue = currencyDraft ?? user?.currency ?? 'PHP';
@@ -40,13 +60,8 @@ export default function ProfileScreen(): React.JSX.Element {
 
   const onSave = async (): Promise<void> => {
     const nameIssue = required(name, 'Name', 2) ?? maxLength(name, 80, 'Name');
-    const trimmedCurrency = currencyValue.trim();
-    const currencyIssue =
-      trimmedCurrency === ''
-        ? 'Currency is required.'
-        : trimmedCurrency.length <= 8
-          ? null
-          : 'Currency must be 8 characters or fewer.';
+    const trimmedCurrency = currencyValue.trim().toUpperCase();
+    const currencyIssue = validateCurrency(currencyValue);
 
     const local: FieldErrors = {
       ...(nameIssue !== null ? { name: nameIssue } : {}),
@@ -61,24 +76,83 @@ export default function ProfileScreen(): React.JSX.Element {
       setNameDraft(null);
       setCurrencyDraft(null);
       setErrors({});
+      successHaptic();
     } catch (err) {
+      errorHaptic();
       if (err instanceof ApiError) setErrors(mergeErrors(local, err.fields));
     }
   };
 
-  const onSignOut = (): void => {
-    Alert.alert('Sign out', 'You will need to log in again to see your debts.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
-    ]);
+  const onSignOut = async (): Promise<void> => {
+    const confirmed = await confirmAction({
+      title: 'Sign out',
+      message: 'You will need to log in again to see your debts.',
+      confirmLabel: 'Sign out',
+      destructive: true,
+    });
+
+    if (confirmed) {
+      await signOut();
+    }
   };
 
   const summary = stats.data;
   const apiBase = getApiBaseUrl();
+  const healthUrl = healthUrlFor(apiBase);
+  const initials = initialsFor(user?.name);
+  const selectedCurrency = SUGGESTED_CURRENCIES.includes(currencyValue.trim().toUpperCase())
+    ? currencyValue.trim().toUpperCase()
+    : '';
 
   return (
-    <Screen header={<ScreenHeader title="Profile" subtitle={user?.email ?? null} />}>
+    <Screen
+      hasTabBar
+      header={
+        <ScreenHeader
+          eyebrow="Account"
+          title="Profile"
+          subtitle={user?.email ?? null}
+        />
+      }
+    >
+      <View style={styles.identityShadow}>
+        <LinearGradient
+          colors={gradients.hero}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.identityCard}
+        >
+          <HeroSheen />
+          <View style={styles.identityOrb} />
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initials}</Text>
+          </View>
+          <View style={styles.identityText}>
+            <Text style={styles.identityName} numberOfLines={1}>
+              {user?.name ?? 'Your account'}
+            </Text>
+            <View style={styles.signedInRow}>
+              <BadgeCheck size={14} color={colors.auroraMint} strokeWidth={2.1} />
+              <Text style={styles.identityDetail}>Signed in on this device</Text>
+            </View>
+          </View>
+          <View style={styles.privatePill}>
+            <ShieldCheck size={13} color="rgba(255, 255, 255, 0.84)" strokeWidth={2} />
+            <Text style={styles.privateText}>Private</Text>
+          </View>
+        </LinearGradient>
+      </View>
+
       <Card style={styles.gap}>
+        <View style={styles.cardHeading}>
+          <View style={styles.cardIcon}>
+            <CircleUserRound size={18} color={colors.primary} strokeWidth={1.9} />
+          </View>
+          <View style={styles.cardHeadingText}>
+            <Text style={styles.cardTitle}>Your details</Text>
+            <Text style={styles.cardSubtitle}>Shown across your ledger and exports.</Text>
+          </View>
+        </View>
         <Field
           label="Your name"
           value={name}
@@ -88,26 +162,20 @@ export default function ProfileScreen(): React.JSX.Element {
           placeholder="Your name"
         />
         <Field
-          label="Currency"
+          label="Display currency"
           value={currencyValue}
           onChangeText={setCurrencyValue}
           error={errors.currency ?? null}
-          hint="3-4 letters works best, e.g. PHP."
+          hint="3-letter code, e.g. PHP."
           autoCapitalize="characters"
+          maxLength={3}
           placeholder="PHP"
         />
-        <View style={styles.chipsRow}>
-          {SUGGESTED_CURRENCIES.map((code) => (
-            <Text
-              key={code}
-              accessibilityRole="button"
-              onPress={() => setCurrencyValue(code)}
-              style={[styles.chip, currencyValue.trim() === code ? styles.chipActive : null]}
-            >
-              {code}
-            </Text>
-          ))}
-        </View>
+        <Segmented
+          options={CURRENCY_OPTIONS}
+          value={selectedCurrency}
+          onChange={setCurrencyValue}
+        />
         <Button
           label={updateProfile.isPending ? 'Saving…' : 'Save changes'}
           onPress={() => void onSave()}
@@ -127,52 +195,260 @@ export default function ProfileScreen(): React.JSX.Element {
           />
         </View>
         <View style={styles.tileRow}>
-          <StatTile label="People" value={String(summary?.debtorCount ?? 0)} />
-          <StatTile label="Debts" value={String(summary?.debtCount ?? 0)} />
+          <StatTile
+            label="People"
+            value={String(summary?.debtorCount ?? 0)}
+            icon={<Heart size={15} color={colors.accent} strokeWidth={2} />}
+          />
+          <StatTile
+            label="Debts"
+            value={String(summary?.debtCount ?? 0)}
+            icon={<WalletCards size={15} color={colors.primary} strokeWidth={2} />}
+          />
         </View>
       </Section>
 
-      <Card style={styles.gap}>
-        <Text style={styles.muted}>
-          You are signed in on this device. Signing out clears the saved session.
-        </Text>
-        <Button label="Sign out" variant="danger" onPress={onSignOut} fullWidth />
-      </Card>
+      <Section title="Account">
+        <Card padded={false} tone="strong">
+          <SettingsRow
+            icon={ShieldCheck}
+            label="Private ledger"
+            detail="Your data stays on your own server."
+          />
+          <View style={styles.separator} />
+          <SettingsRow
+            icon={LogOut}
+            label="Sign out"
+            detail="Clear the saved session on this device."
+            danger
+            onPress={() => void onSignOut()}
+          />
+        </Card>
+      </Section>
 
-      <View style={styles.apiRow}>
-        <Text style={styles.apiLabel}>API</Text>
-        <Text accessibilityRole="link" onPress={() => void Linking.openURL(`${apiBase}/health`)} style={styles.apiLink}>
-          {apiBase}
-        </Text>
-      </View>
+      <Section title="Developer info">
+        <Card padded={false} tone="strong">
+          <SettingsRow
+            icon={Server}
+            label="API connection"
+            detail={developerOpen ? apiBase : 'Hidden — tap to reveal'}
+            trailing={
+              <ChevronDown
+                size={18}
+                color={colors.textMuted}
+                strokeWidth={2}
+                style={developerOpen ? styles.chevronOpen : undefined}
+              />
+            }
+            onPress={() => setDeveloperOpen((value) => !value)}
+          />
+          {developerOpen ? (
+            <>
+              <View style={styles.separator} />
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => {
+                  tapHaptic();
+                  void Linking.openURL(healthUrl);
+                }}
+                style={({ pressed }) => [styles.healthRow, pressed ? styles.healthPressed : null]}
+              >
+                <Text style={styles.healthText}>Open server health check</Text>
+                <ExternalLink size={15} color={colors.primary} strokeWidth={2} />
+              </Pressable>
+              <View style={styles.separator} />
+              <View style={styles.versionRow}>
+                <Text style={styles.versionLabel}>Hiram</Text>
+                <Text style={styles.versionText}>Version 1.0.0</Text>
+              </View>
+            </>
+          ) : null}
+        </Card>
+      </Section>
     </Screen>
   );
 }
 
+function SettingsRow({
+  icon: Icon,
+  label,
+  detail,
+  danger = false,
+  trailing,
+  onPress,
+}: {
+  icon: IconComponent;
+  label: string;
+  detail: string;
+  danger?: boolean;
+  trailing?: React.ReactNode;
+  onPress?: () => void;
+}): React.JSX.Element {
+  const content = (
+    <>
+      <View style={[styles.settingsIcon, danger ? styles.settingsIconDanger : null]}>
+        <Icon size={18} color={danger ? colors.danger : colors.primary} strokeWidth={1.9} />
+      </View>
+      <View style={styles.settingsText}>
+        <Text style={[styles.settingsLabel, danger ? styles.settingsLabelDanger : null]}>{label}</Text>
+        <Text style={styles.settingsDetail}>{detail}</Text>
+      </View>
+      {trailing ?? null}
+    </>
+  );
+
+  if (onPress === undefined) {
+    return <View style={styles.settingsRow}>{content}</View>;
+  }
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => {
+        tapHaptic();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.settingsRow, pressed ? styles.settingsRowPressed : null]}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+/** A web build can use a relative /api URL, so resolve it for Linking. */
+function healthUrlFor(base: string): string {
+  const trimmed = base.replace(/\/+$/, '');
+  if (/^https?:\/\//i.test(trimmed)) return `${trimmed}/health`;
+  const origin = (globalThis as { location?: { origin?: string } }).location?.origin ?? '';
+  if (origin === '') return `${trimmed}/health`;
+  return `${origin}${trimmed.startsWith('/') ? '' : '/'}${trimmed}/health`;
+}
+
+function initialsFor(name: string | null | undefined): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return (parts[0] ?? '?').slice(0, 2).toUpperCase();
+  return ((parts[0] ?? '')[0] + (parts[parts.length - 1] ?? '')[0]).toUpperCase();
+}
+
 const styles = StyleSheet.create({
   gap: { gap: spacing.md },
-  tileRow: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },
-  chipsRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
-    color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
+  identityShadow: {
+    borderRadius: radii.xl,
+    ...shadows.floating,
   },
-  chipActive: { borderColor: colors.primary, color: colors.primary, backgroundColor: colors.successSoft },
-  muted: { fontSize: 13, color: colors.textMuted, lineHeight: 19 },
-  apiRow: {
+  identityCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    justifyContent: 'center',
-    paddingTop: spacing.sm,
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    overflow: 'hidden',
   },
-  apiLabel: { fontSize: 11, fontWeight: '700', color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.6 },
-  apiLink: { fontSize: 12, color: colors.textFaint },
+  identityOrb: {
+    position: 'absolute',
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    borderWidth: 1,
+    borderColor: 'rgba(111, 227, 193, 0.2)',
+    backgroundColor: 'rgba(111, 227, 193, 0.06)',
+    top: -108,
+    right: -56,
+  },
+  avatar: {
+    width: 58,
+    height: 58,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontFamily: fonts.displayBold, fontSize: 21, color: colors.primaryText, letterSpacing: 0.2 },
+  identityText: { flex: 1, gap: 4 },
+  identityName: {
+    fontFamily: fonts.displayBold,
+    fontSize: 21,
+    lineHeight: 26,
+    color: colors.primaryText,
+    letterSpacing: -0.4,
+  },
+  signedInRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  identityDetail: { fontFamily: fonts.regular, fontSize: 12, color: 'rgba(255, 255, 255, 0.7)' },
+  privatePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+  },
+  privateText: { fontFamily: fonts.bold, fontSize: 10, color: 'rgba(255, 255, 255, 0.84)' },
+  cardHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  cardIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardHeadingText: { flex: 1, gap: 1 },
+  cardTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
+  cardSubtitle: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },
+  tileRow: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },
+  settingsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+  },
+  settingsRowPressed: { backgroundColor: 'rgba(255, 255, 255, 0.35)' },
+  settingsIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settingsIconDanger: { backgroundColor: colors.dangerSoft },
+  settingsText: { flex: 1, gap: 2 },
+  settingsLabel: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
+  settingsLabelDanger: { color: colors.danger },
+  settingsDetail: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, lineHeight: 17 },
+  separator: { height: 1, backgroundColor: colors.hairline, marginLeft: 72 },
+  chevronOpen: { transform: [{ rotate: '180deg' }] },
+  healthRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    marginLeft: 72,
+  },
+  healthPressed: { opacity: 0.65 },
+  healthText: { fontFamily: fonts.bold, fontSize: 13, color: colors.primary },
+  versionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    marginLeft: 72,
+  },
+  versionLabel: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textMuted },
+  versionText: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textFaint },
 });

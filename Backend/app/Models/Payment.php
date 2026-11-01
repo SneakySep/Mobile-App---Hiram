@@ -14,6 +14,12 @@ final class Payment extends Model
     public const METHODS = ['cash', 'gcash', 'maya', 'bank', 'other'];
 
     /**
+     * Marker for the adjustment row created by "settle in full". Reopening a
+     * debt removes only these automatic rows, never a real payment.
+     */
+    public const SETTLEMENT_NOTE = 'Marked as settled';
+
+    /**
      * @return list<array<string,mixed>>
      */
     public static function forDebt(int $debtId, int $userId): array
@@ -69,6 +75,22 @@ final class Payment extends Model
     public static function softDelete(int $id, int $userId): bool
     {
         return static::updateById($id, $userId, ['deleted_at' => date('Y-m-d H:i:s')]) > 0;
+    }
+
+    /**
+     * Remove every automatic settlement adjustment for a debt. Returns the
+     * number of rows reversed so callers can tell a manual settle from a debt
+     * that was paid off through real payments.
+     */
+    public static function reverseSettlements(int $debtId, int $userId): int
+    {
+        $statement = static::db()->prepare(
+            'UPDATE payments SET deleted_at = ?
+             WHERE debt_id = ? AND user_id = ? AND note = ? AND deleted_at IS NULL'
+        );
+        $statement->execute([date('Y-m-d H:i:s'), $debtId, $userId, self::SETTLEMENT_NOTE]);
+
+        return $statement->rowCount();
     }
 
     /**

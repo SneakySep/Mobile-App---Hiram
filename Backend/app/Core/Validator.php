@@ -101,6 +101,41 @@ final class Validator
     }
 
     /**
+     * ISO-style three-letter currency code, normalised to uppercase.
+     */
+    public function currency(string $key, bool $required = false, ?string $default = null): self
+    {
+        $value = $this->data[$key] ?? null;
+
+        if ($value === null || (is_string($value) && trim($value) === '')) {
+            if ($required) {
+                $this->errors[$key] = 'Currency is required.';
+            } else {
+                $this->clean[$key] = $default;
+            }
+
+            return $this;
+        }
+
+        if (!is_string($value)) {
+            $this->errors[$key] = 'Currency must be text.';
+
+            return $this;
+        }
+
+        $value = strtoupper(trim($value));
+        if (preg_match('/^[A-Z]{3}$/', $value) !== 1) {
+            $this->errors[$key] = 'Currency must be a 3-letter code, e.g. PHP.';
+
+            return $this;
+        }
+
+        $this->clean[$key] = $value;
+
+        return $this;
+    }
+
+    /**
      * Money. Accepts "1250.50", 1250.5 or 1250 and normalises to a
      * two-decimal string ready for a DECIMAL(12,2) column.
      */

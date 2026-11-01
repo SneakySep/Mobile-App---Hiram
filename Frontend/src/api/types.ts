@@ -22,6 +22,9 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   other: 'Other',
 };
 
+/** The backend marks the automatic "settle in full" adjustment with this note. */
+export const SETTLEMENT_NOTE = 'Marked as settled';
+
 export type DebtSort = 'recent' | 'oldest' | 'amount_high' | 'amount_low' | 'due_soon';
 
 export const DEBT_SORTS: { value: DebtSort; label: string }[] = [

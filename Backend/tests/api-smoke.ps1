@@ -1,7 +1,10 @@
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 
-$base = 'http://localhost/MA%20Hiram/Backend/public/api'
+# Defaults to the Docker frontend's API proxy on port 3000. Override for XAMPP
+# or another host:
+#   $env:HIRAM_API_BASE = 'http://localhost/MA%20Hiram/Backend/public/api'
+$base = if ($env:HIRAM_API_BASE) { $env:HIRAM_API_BASE.TrimEnd('/') } else { 'http://localhost:3000/api' }
 
 function Call($method, $path, $body = $null, $token = $null) {
     $headers = @{}
@@ -45,6 +48,7 @@ Show 'register' $reg
 $token = $reg.b.data.token
 
 Show 'register duplicate' (Call 'POST' '/auth/register' @{ name = 'Test'; email = $email; password = 'secret123' })
+Show 'register bad currency' (Call 'POST' '/auth/register' @{ name = 'Test User'; email = 'bad' + (Get-Random -Maximum 99999) + '@hiram.app'; password = 'secret123'; currency = 'USDT' })
 Show 'login' (Call 'POST' '/auth/login' @{ email = $email; password = 'secret123' })
 Show 'login bad password' (Call 'POST' '/auth/login' @{ email = $email; password = 'WRONGpassword' })
 Show 'register invalid input' (Call 'POST' '/auth/register' @{ name = 'A'; email = 'notanemail'; password = '1' })
@@ -61,7 +65,12 @@ $debtorId = $debtor.b.data.id
 Show 'create debtor invalid' (Call 'POST' '/debtors' @{ name = 'X' } $token)
 Show 'search debtors' (Call 'GET' '/debtors?q=Nena' $null $token)
 Show 'get debtor' (Call 'GET' "/debtors/$debtorId" $null $token)
-Show 'update debtor' (Call 'PUT' "/debtors/$debtorId" @{ phone = '0900 999 8877' } $token)
+$debtorUpdate = Call 'PUT' "/debtors/$debtorId" @{ phone = '0900 999 8877' } $token
+Show 'update debtor' $debtorUpdate
+Write-Output ("     -> name kept: {0}" -f $debtorUpdate.b.data.name)
+$debtorClear = Call 'PUT' "/debtors/$debtorId" @{ phone = $null } $token
+Show 'clear debtor phone' $debtorClear
+Write-Output ("     -> phone now: {0}" -f $debtorClear.b.data.phone)
 Show 'get debtor 999999' (Call 'GET' '/debtors/999999' $null $token)
 
 Write-Output ''
@@ -80,6 +89,12 @@ Show 'list pending' (Call 'GET' '/debts?status=pending' $null $token)
 Show 'list sort amount_high' (Call 'GET' '/debts?sort=amount_high' $null $token)
 Show 'get debt detail' (Call 'GET' "/debts/$debtId" $null $token)
 Show 'update debt' (Call 'PUT' "/debts/$debtId" @{ note = 'updated note'; dueDate = '2026-10-15' } $token)
+$noteOnly = Call 'PUT' "/debts/$debtId" @{ note = 'note only update' } $token
+Show 'update note only' $noteOnly
+Write-Output ("     -> dueDate kept: {0}" -f $noteOnly.b.data.dueDate)
+$debtClear = Call 'PUT' "/debts/$debtId" @{ dueDate = $null; note = $null } $token
+Show 'clear due date + note' $debtClear
+Write-Output ("     -> dueDate={0} note={1}" -f $debtClear.b.data.dueDate, $debtClear.b.data.note)
 
 Write-Output ''
 Write-Output '=== PAYMENTS ==='
@@ -99,6 +114,10 @@ Show 'bad method rejected' (Call 'POST' "/debts/$debtId/payments" @{ amount = 10
 Show 'pay unknown debt' (Call 'POST' '/debts/999999/payments' @{ amount = 10 } $token)
 Show 'list payments' (Call 'GET' "/debts/$debtId/payments" $null $token)
 
+$blockedReopen = Call 'POST' "/debts/$debtId/reopen" $null $token
+Show 'reopen real-paid (409)' $blockedReopen
+Write-Output ("     -> {0}" -f $blockedReopen.b.error.message)
+
 $lower = Call 'PUT' "/debts/$debtId" @{ amount = '10' } $token
 Show 'lower below paid (422)' $lower
 
@@ -110,7 +129,10 @@ Write-Output ''
 Write-Output '=== SETTLE / REOPEN ==='
 $newDebt = Call 'POST' '/debts' @{ debtorId = $debtorId; amount = '800' } $token
 Show 'settle in one tap' (Call 'POST' "/debts/$($newDebt.b.data.id)/settle" @{ method = 'cash' } $token)
-Show 'reopen it' (Call 'POST' "/debts/$($newDebt.b.data.id)/reopen" $null $token)
+Show 'settle bad method (422)' (Call 'POST' "/debts/$($newDebt.b.data.id)/settle" @{ method = 'bitcoin' } $token)
+$reopened = Call 'POST' "/debts/$($newDebt.b.data.id)/reopen" $null $token
+Show 'reopen it' $reopened
+Write-Output ("     -> status={0} balance={1}" -f $reopened.b.data.status, $reopened.b.data.balance)
 Show 'delete that debt' (Call 'DELETE' "/debts/$($newDebt.b.data.id)" $null $token)
 
 Write-Output ''

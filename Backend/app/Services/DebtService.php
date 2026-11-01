@@ -42,9 +42,20 @@ final class DebtService
     /**
      * Reject a payment that would exceed what is still owed. The app UI does
      * this too, but the server is the one that keeps the numbers honest.
+     *
+     * The debt row is locked first so two concurrent payments cannot both
+     * pass the balance check. The caller must already be in a transaction.
      */
     public function assertPaymentFits(int $debtId, int $userId, string $amount, bool $allowOverpay = false): array
     {
+        if (!Database::connection()->inTransaction()) {
+            throw new \LogicException('Payment checks must run inside a database transaction.');
+        }
+
+        if (Debt::findForUpdate($debtId, $userId) === null) {
+            throw ApiException::notFound('Debt not found.');
+        }
+
         $debt = Debt::find($debtId, $userId);
         if ($debt === null) {
             throw ApiException::notFound('Debt not found.');

@@ -1,0 +1,5 @@
+# Keep local secrets and dev-only files out of the image.
+.env
+.env.*
+tests
+*.log

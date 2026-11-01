@@ -5,12 +5,14 @@
  */
 
 import React from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ActionText, Screen, ScreenHeader } from '@/components/Screen';
+import { FloatingActionButton } from '@/components/Fab';
+import { InlineEmptyState, Screen, ScreenHeader } from '@/components/Screen';
+import { SearchField } from '@/components/SearchField';
 import { DebtorRow } from '@/components/Rows';
 import { useDebtors } from '@/api/queries';
-import { colors, radii, spacing } from '@/theme';
+import { spacing } from '@/theme';
 
 export default function PeopleScreen(): React.JSX.Element {
   const router = useRouter();
@@ -25,63 +27,62 @@ export default function PeopleScreen(): React.JSX.Element {
 
   const { data, isLoading, error, refetch, isRefetching } = useDebtors(debounced);
   const debtors = data ?? [];
+  const isSearching = searchText.trim() !== '';
 
   return (
     <Screen
+      hasTabBar
       loading={isLoading && debtors.length === 0}
       error={error}
       onRetry={() => void refetch()}
       refreshing={isRefetching}
       onRefresh={() => void refetch()}
-      isEmpty={debtors.length === 0}
-      emptyTitle={debounced !== '' ? 'Nobody found' : 'No people yet'}
-      emptyMessage={
-        debounced !== ''
-          ? `No debtor matches "${debounced}".`
-          : 'Add the people you lend to so you can attach debts to them.'
-      }
-      emptyAction={
-        debounced !== ''
-          ? { label: 'Clear search', onPress: () => setSearchText('') }
-          : { label: 'Add a person', onPress: () => router.push('/person/new') }
+      isEmpty={debtors.length === 0 && !isSearching}
+      emptyTitle="No people yet"
+      emptyMessage="Add the people you lend to so you can attach debts to them."
+      emptyAction={{ label: 'Add a person', onPress: () => router.push('/person/new') }}
+      fab={
+        debtors.length > 0 || isSearching ? (
+          <FloatingActionButton label="New person" onPress={() => router.push('/person/new')} />
+        ) : null
       }
       header={
         <ScreenHeader
+          eyebrow="Circle"
           title="People"
-          subtitle={debtors.length === 0 ? null : `${debtors.length} ${debtors.length === 1 ? 'person' : 'people'}`}
-          right={<ActionText label="+ New" onPress={() => router.push('/person/new')} />}
+          subtitle={
+            debtors.length === 0
+              ? 'The people in your lending circle.'
+              : `${debtors.length} ${debtors.length === 1 ? 'person' : 'people'} in your ledger`
+          }
         />
       }
     >
-      <TextInput
+      <SearchField
         value={searchText}
         onChangeText={setSearchText}
         placeholder="Search by name or phone"
-        placeholderTextColor={colors.textFaint}
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={styles.search}
+        accessibilityLabel="Search people"
       />
 
       <View style={styles.list}>
-        {debtors.map((debtor) => (
-          <DebtorRow key={debtor.id} debtor={debtor} onPress={() => router.push(`/person/${debtor.id}`)} />
-        ))}
+        {debtors.length === 0 ? (
+          <InlineEmptyState
+            title="Nobody found"
+            message={`No person matches "${debounced || searchText.trim()}".`}
+            actionLabel="Clear search"
+            onAction={() => setSearchText('')}
+          />
+        ) : (
+          debtors.map((debtor) => (
+            <DebtorRow key={debtor.id} debtor={debtor} onPress={() => router.push(`/person/${debtor.id}`)} />
+          ))
+        )}
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  search: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 11,
-    fontSize: 15,
-    color: colors.text,
-  },
   list: { gap: spacing.sm },
 });
