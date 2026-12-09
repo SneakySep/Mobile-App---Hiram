@@ -5,6 +5,38 @@ The app is an Expo SDK 58 / React Native 0.88 client backed by a small PHP 8.2
 API and a MySQL 8 database. Docker runs the whole stack with one command;
 XAMPP remains supported for local PHP development.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/login.png" width="200" alt="Sign in screen"><br><sub>Sign in</sub></td>
+    <td align="center"><img src="docs/screenshots/home.png" width="200" alt="Home dashboard"><br><sub>Home</sub></td>
+    <td align="center"><img src="docs/screenshots/debts.png" width="200" alt="Debts list"><br><sub>Debts</sub></td>
+    <td align="center"><img src="docs/screenshots/people.png" width="200" alt="People list"><br><sub>People</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/debt-detail.png" width="200" alt="Debt detail"><br><sub>Debt detail</sub></td>
+    <td align="center"><img src="docs/screenshots/person-detail.png" width="200" alt="Person detail"><br><sub>Person detail</sub></td>
+    <td align="center"><img src="docs/screenshots/new-debt.png" width="200" alt="Record a debt"><br><sub>Record a debt</sub></td>
+    <td align="center"><img src="docs/screenshots/profile.png" width="200" alt="Profile"><br><sub>Profile</sub></td>
+  </tr>
+</table>
+
+### Loading and error states
+
+Every screen loads through a shape-matched skeleton, and any query that fails
+shows a retry that stays scoped to the part of the page it broke.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/loading-home.png" width="176" alt="Home loading skeleton"><br><sub>Loading</sub></td>
+    <td align="center"><img src="docs/screenshots/error-full.png" width="176" alt="Full-screen error with retry"><br><sub>Full-screen error</sub></td>
+    <td align="center"><img src="docs/screenshots/error-section.png" width="176" alt="Section-level error"><br><sub>Section error</sub></td>
+    <td align="center"><img src="docs/screenshots/error-banner.png" width="176" alt="Save failure banner"><br><sub>Save failure</sub></td>
+    <td align="center"><img src="docs/screenshots/not-found.png" width="176" alt="Not found"><br><sub>Not found</sub></td>
+  </tr>
+</table>
+
 ## Stack
 
 - **Frontend:** Expo, React Native, Expo Router
