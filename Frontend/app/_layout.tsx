@@ -26,6 +26,8 @@ import { AuthProvider, queryClient, useAuth } from '@/auth/AuthContext';
 import { AuroraBackdrop } from '@/components/AuroraBackdrop';
 import { colors, fonts, gradients, shadows, spacing } from '@/theme';
 
+export { RouteErrorBoundary as ErrorBoundary } from '@/components/RouteErrorBoundary';
+
 export default function RootLayout(): React.JSX.Element {
   const [fontsLoaded, fontError] = useFonts({
     Manrope_400Regular,

@@ -20,6 +20,7 @@ import { DetailRow, Section } from '@/components/Section';
 import { PaymentRow } from '@/components/Rows';
 import { BackButton, Screen, ScreenHeader } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
+import { DetailSkeleton } from '@/components/Skeleton';
 import { ProgressBar, fittedMoneySize } from '@/components/Stats';
 import { Text } from '@/components/Text';
 import {
@@ -41,6 +42,7 @@ import {
 import { useAuth } from '@/auth/AuthContext';
 import { confirmAction, notify } from '@/lib/dialogs';
 import { errorHaptic, successHaptic, tapHaptic } from '@/lib/haptics';
+import { notFoundError } from '@/lib/errors';
 import { formatDateOnly, formatMoney, parseMoney, relativeDueLabel } from '@/lib/format';
 import { amount as validateAmount, blankToNull, normalizeAmount } from '@/lib/validation';
 import { PAYMENT_METHOD_LABELS, SETTLEMENT_NOTE, type PaymentMethod } from '@/api/types';
@@ -228,7 +230,14 @@ export default function DebtDetailScreen(): React.JSX.Element {
       scroll
       backdrop="detail"
       loading={isLoading && !debt}
-      error={error}
+      skeleton={<DetailSkeleton />}
+      error={
+        !validId
+          ? notFoundError('This debt could not be found. The link may be out of date.')
+          : debt
+            ? undefined
+            : error
+      }
       onRetry={() => void refetch()}
       refreshing={isRefetching}
       onRefresh={() => void refetch()}

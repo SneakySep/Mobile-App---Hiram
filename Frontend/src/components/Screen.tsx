@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ApiError } from '@/api/client';
+import { describeError } from '@/lib/errors';
 import { tapHaptic } from '@/lib/haptics';
 import { colors, fonts, layout, radii, shadows, spacing } from '@/theme';
 import { AuroraBackdrop } from './AuroraBackdrop';
@@ -34,6 +34,8 @@ interface ScreenProps {
   children: React.ReactNode;
   /** Pass the query's isLoading to show the skeleton. */
   loading?: boolean;
+  /** Custom body shape for the loading state; falls back to a generic skeleton. */
+  skeleton?: React.ReactNode;
   /** Pass the query's error to show the retry card. */
   error?: unknown;
   /** Called by the retry button. */
@@ -61,25 +63,10 @@ interface ScreenProps {
   backdrop?: BackdropVariant;
 }
 
-function describeError(error: unknown): { title: string; message: string } {
-  if (error instanceof ApiError) {
-    if (error.isNetwork) {
-      return {
-        title: 'Cannot reach the server',
-        message: error.message,
-      };
-    }
-    return { title: 'Something went wrong', message: error.message };
-  }
-  if (error instanceof Error) {
-    return { title: 'Something went wrong', message: error.message };
-  }
-  return { title: 'Something went wrong', message: 'Unexpected error.' };
-}
-
 export function Screen({
   children,
   loading = false,
+  skeleton,
   error,
   onRetry,
   onRefresh,
@@ -100,18 +87,26 @@ export function Screen({
   let body: React.ReactNode;
 
   if (loading) {
-    body = <ScreenSkeleton />;
+    body = skeleton ?? <ScreenSkeleton />;
   } else if (error) {
-    const { title, message } = describeError(error);
+    const { title, message, notFound } = describeError(error);
     body = (
       <View style={styles.center}>
         <GlassSurface radius={radii.xl} padding={spacing.xl} style={styles.stateCard}>
-          <View style={[styles.stateIcon, styles.errorIcon]}>
-            <CircleAlert size={26} color={colors.danger} strokeWidth={1.9} />
+          <View style={styles.stateContent}>
+            <View style={[styles.stateIcon, notFound ? styles.emptyIcon : styles.errorIcon]}>
+              {notFound ? (
+                <Search size={25} color={colors.primary} strokeWidth={1.9} />
+              ) : (
+                <CircleAlert size={26} color={colors.danger} strokeWidth={1.9} />
+              )}
+            </View>
+            <Text style={styles.stateTitle}>{title}</Text>
+            <Text style={styles.stateMessage}>{message}</Text>
+            {onRetry && !notFound ? (
+              <Button label="Try again" onPress={onRetry} variant="secondary" />
+            ) : null}
           </View>
-          <Text style={styles.stateTitle}>{title}</Text>
-          <Text style={styles.stateMessage}>{message}</Text>
-          {onRetry ? <Button label="Try again" onPress={onRetry} variant="secondary" /> : null}
         </GlassSurface>
       </View>
     );
@@ -120,14 +115,16 @@ export function Screen({
       <View style={styles.center}>
         {empty ?? (
           <GlassSurface radius={radii.xl} padding={spacing.xl} style={styles.stateCard}>
-            <View style={[styles.stateIcon, styles.emptyIcon]}>
-              <Sparkles size={25} color={colors.primary} strokeWidth={1.9} />
+            <View style={styles.stateContent}>
+              <View style={[styles.stateIcon, styles.emptyIcon]}>
+                <Sparkles size={25} color={colors.primary} strokeWidth={1.9} />
+              </View>
+              <Text style={styles.stateTitle}>{emptyTitle ?? 'Nothing here yet.'}</Text>
+              {emptyMessage ? <Text style={styles.stateMessage}>{emptyMessage}</Text> : null}
+              {emptyAction ? (
+                <Button label={emptyAction.label} onPress={emptyAction.onPress} variant="primary" />
+              ) : null}
             </View>
-            <Text style={styles.stateTitle}>{emptyTitle ?? 'Nothing here yet.'}</Text>
-            {emptyMessage ? <Text style={styles.stateMessage}>{emptyMessage}</Text> : null}
-            {emptyAction ? (
-              <Button label={emptyAction.label} onPress={emptyAction.onPress} variant="primary" />
-            ) : null}
           </GlassSurface>
         )}
       </View>
@@ -300,14 +297,16 @@ export function InlineEmptyState({
 }): React.JSX.Element {
   return (
     <GlassSurface radius={radii.lg} padding={spacing.xl} blur={false} style={styles.inlineEmpty}>
-      <View style={styles.inlineIcon}>
-        {icon ?? <Search size={22} color={colors.primary} strokeWidth={1.9} />}
+      <View style={styles.inlineContent}>
+        <View style={styles.inlineIcon}>
+          {icon ?? <Search size={22} color={colors.primary} strokeWidth={1.9} />}
+        </View>
+        <Text style={styles.inlineTitle}>{title}</Text>
+        {message ? <Text style={styles.inlineMessage}>{message}</Text> : null}
+        {actionLabel && onAction ? (
+          <Button label={actionLabel} onPress={onAction} variant="secondary" size="sm" />
+        ) : null}
       </View>
-      <Text style={styles.inlineTitle}>{title}</Text>
-      {message ? <Text style={styles.inlineMessage}>{message}</Text> : null}
-      {actionLabel && onAction ? (
-        <Button label={actionLabel} onPress={onAction} variant="secondary" size="sm" />
-      ) : null}
     </GlassSurface>
   );
 }
@@ -366,10 +365,13 @@ const styles = StyleSheet.create({
     minHeight: 280,
   },
   stateCard: {
-    alignItems: 'center',
-    gap: spacing.md,
     maxWidth: 400,
     width: '100%',
+  },
+  stateContent: {
+    width: '100%',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   stateIcon: {
     width: 58,
@@ -397,6 +399,10 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   inlineEmpty: {
+    width: '100%',
+  },
+  inlineContent: {
+    width: '100%',
     alignItems: 'center',
     gap: spacing.sm,
   },

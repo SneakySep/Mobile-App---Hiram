@@ -39,10 +39,11 @@ export function useStats() {
   return useQuery({ queryKey: keys.stats, queryFn: () => statsApi.summary() });
 }
 
-export function useDebts(filters: DebtFilters) {
+export function useDebts(filters: DebtFilters, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: keys.debtList(filters),
     queryFn: () => debtsApi.list(filters),
+    enabled: options?.enabled ?? true,
   });
 }
 

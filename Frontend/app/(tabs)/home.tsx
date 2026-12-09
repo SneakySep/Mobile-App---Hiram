@@ -10,11 +10,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Card } from '@/components/Button';
 import { CollectionChart, fittedMoneySize, ProgressBar, StatTile } from '@/components/Stats';
+import { InlineError } from '@/components/Feedback';
 import { HeroSheen } from '@/components/Glass';
 import { GlassPressable } from '@/components/GlassPressable';
 import { Section } from '@/components/Section';
 import { DebtRow } from '@/components/Rows';
 import { Screen, ScreenHeader } from '@/components/Screen';
+import { HomeSkeleton, SectionSkeleton } from '@/components/Skeleton';
 import { Text } from '@/components/Text';
 import {
   ArrowRight,
@@ -74,7 +76,8 @@ export default function HomeScreen(): React.JSX.Element {
     <Screen
       hasTabBar
       loading={stats.isLoading && !summary}
-      error={stats.error}
+      skeleton={<HomeSkeleton />}
+      error={summary ? undefined : stats.error}
       onRetry={() => void stats.refetch()}
       refreshing={stats.isRefetching || ledger.isRefetching}
       onRefresh={refresh}
@@ -86,6 +89,14 @@ export default function HomeScreen(): React.JSX.Element {
         />
       }
     >
+      {stats.error && summary ? (
+        <InlineError
+          title="Could not refresh your totals"
+          error={stats.error}
+          onRetry={() => void stats.refetch()}
+        />
+      ) : null}
+
       <View style={styles.heroShadow}>
         <LinearGradient
           colors={gradients.hero}
@@ -171,7 +182,7 @@ export default function HomeScreen(): React.JSX.Element {
       <Section
         title="Needs attention"
         action={
-          open.length > 0 ? (
+          ledger.data && open.length > 0 ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="See all debts"
@@ -187,7 +198,15 @@ export default function HomeScreen(): React.JSX.Element {
           ) : null
         }
       >
-        {attention.length === 0 ? (
+        {ledger.error ? (
+          <InlineError
+            title="Could not load your ledger"
+            error={ledger.error}
+            onRetry={() => void ledger.refetch()}
+          />
+        ) : !ledger.data ? (
+          <SectionSkeleton rows={3} />
+        ) : attention.length === 0 ? (
           <Card padded={false} blur={false} tone="clear">
             <View style={styles.quietCard}>
               <View style={styles.quietIcon}>

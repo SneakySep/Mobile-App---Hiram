@@ -8,11 +8,13 @@ import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ApiError } from '@/api/client';
 import { Button, Card } from '@/components/Button';
+import { ErrorBanner } from '@/components/Feedback';
 import { Field } from '@/components/Field';
 import { BackButton, Screen, ScreenHeader } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { UserPlus } from '@/components/icons';
 import { useCreateDebtor } from '@/api/queries';
+import { errorHaptic } from '@/lib/haptics';
 import { maxLength, mergeErrors, phone as validatePhone, required, type FieldErrors } from '@/lib/validation';
 import { colors, fonts, radii, spacing } from '@/theme';
 
@@ -50,6 +52,7 @@ export default function NewPersonScreen(): React.JSX.Element {
         router.replace(`/person/${created.id}`);
       }
     } catch (err) {
+      errorHaptic();
       if (err instanceof ApiError) setErrors(mergeErrors(local, err.fields));
     }
   };
@@ -76,6 +79,11 @@ export default function NewPersonScreen(): React.JSX.Element {
       }
     >
       <Card style={styles.gap} tone="strong">
+        <ErrorBanner
+          error={createDebtor.error}
+          title="Could not save this person"
+          onDismiss={() => createDebtor.reset()}
+        />
         <View style={styles.heading}>
           <View style={styles.headingIcon}>
             <UserPlus size={18} color={colors.primary} strokeWidth={1.9} />

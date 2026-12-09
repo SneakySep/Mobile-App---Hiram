@@ -9,10 +9,12 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Button, Card } from '@/components/Button';
 import { Segmented } from '@/components/Choice';
+import { ErrorBanner, InlineError } from '@/components/Feedback';
 import { Field } from '@/components/Field';
 import { HeroSheen } from '@/components/Glass';
 import { Section } from '@/components/Section';
 import { Screen, ScreenHeader } from '@/components/Screen';
+import { StatsTilesSkeleton } from '@/components/Skeleton';
 import { StatTile } from '@/components/Stats';
 import { Text } from '@/components/Text';
 import {
@@ -153,6 +155,11 @@ export default function ProfileScreen(): React.JSX.Element {
             <Text style={styles.cardSubtitle}>Shown across your ledger and exports.</Text>
           </View>
         </View>
+        <ErrorBanner
+          error={updateProfile.error}
+          title="Could not save your profile"
+          onDismiss={() => updateProfile.reset()}
+        />
         <Field
           label="Your name"
           value={name}
@@ -186,26 +193,38 @@ export default function ProfileScreen(): React.JSX.Element {
       </Card>
 
       <Section title="At a glance">
-        <View style={styles.tileRow}>
-          <StatTile label="Total lent" value={formatMoney(summary?.totalLent ?? '0.00', currency)} />
-          <StatTile
-            label="Outstanding"
-            value={formatMoney(summary?.totalOutstanding ?? '0.00', currency)}
-            tone="danger"
+        {stats.error ? (
+          <InlineError
+            title="Could not load your totals"
+            error={stats.error}
+            onRetry={() => void stats.refetch()}
           />
-        </View>
-        <View style={styles.tileRow}>
-          <StatTile
-            label="People"
-            value={String(summary?.debtorCount ?? 0)}
-            icon={<Heart size={15} color={colors.accent} strokeWidth={2} />}
-          />
-          <StatTile
-            label="Debts"
-            value={String(summary?.debtCount ?? 0)}
-            icon={<WalletCards size={15} color={colors.primary} strokeWidth={2} />}
-          />
-        </View>
+        ) : stats.isLoading && !summary ? (
+          <StatsTilesSkeleton count={4} />
+        ) : (
+          <>
+            <View style={styles.tileRow}>
+              <StatTile label="Total lent" value={formatMoney(summary?.totalLent ?? '0.00', currency)} />
+              <StatTile
+                label="Outstanding"
+                value={formatMoney(summary?.totalOutstanding ?? '0.00', currency)}
+                tone="danger"
+              />
+            </View>
+            <View style={styles.tileRow}>
+              <StatTile
+                label="People"
+                value={String(summary?.debtorCount ?? 0)}
+                icon={<Heart size={15} color={colors.accent} strokeWidth={2} />}
+              />
+              <StatTile
+                label="Debts"
+                value={String(summary?.debtCount ?? 0)}
+                icon={<WalletCards size={15} color={colors.primary} strokeWidth={2} />}
+              />
+            </View>
+          </>
+        )}
       </Section>
 
       <Section title="Account">

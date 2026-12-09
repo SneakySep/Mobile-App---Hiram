@@ -9,9 +9,13 @@ import { StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ApiError } from '@/api/client';
 import { Button, Card } from '@/components/Button';
+import { ErrorBanner } from '@/components/Feedback';
 import { Field } from '@/components/Field';
 import { BackButton, Screen, ScreenHeader } from '@/components/Screen';
+import { FormSkeleton } from '@/components/Skeleton';
 import { useDebtor, useUpdateDebtor } from '@/api/queries';
+import { notFoundError } from '@/lib/errors';
+import { errorHaptic } from '@/lib/haptics';
 import { maxLength, mergeErrors, phone as validatePhone, required, type FieldErrors } from '@/lib/validation';
 import { spacing } from '@/theme';
 
@@ -21,8 +25,8 @@ export default function EditPersonScreen(): React.JSX.Element {
   const debtorId = Number.parseInt(String(id ?? ''), 10);
   const validId = Number.isFinite(debtorId);
 
-  const { data: debtor, isLoading } = useDebtor(validId ? debtorId : null);
-  const updateDebtor = useUpdateDebtor(debtorId);
+  const { data: debtor, isLoading, error, refetch } = useDebtor(validId ? debtorId : null);
+  const updateDebtor = useUpdateDebtor(validId ? debtorId : -1);
 
   const [nameDraft, setNameDraft] = React.useState<string | null>(null);
   const [phoneDraft, setPhoneDraft] = React.useState<string | null>(null);
@@ -55,6 +59,7 @@ export default function EditPersonScreen(): React.JSX.Element {
       });
       router.back();
     } catch (err) {
+      errorHaptic();
       if (err instanceof ApiError) setErrors(mergeErrors(local, err.fields));
     }
   };
@@ -63,6 +68,15 @@ export default function EditPersonScreen(): React.JSX.Element {
     <Screen
       backdrop="detail"
       loading={isLoading && !debtor}
+      skeleton={<FormSkeleton />}
+      error={
+        !validId
+          ? notFoundError('This person could not be found. They may have been removed.')
+          : debtor
+            ? undefined
+            : error
+      }
+      onRetry={() => void refetch()}
       header={
         <ScreenHeader
           eyebrow="Edit contact"
@@ -72,16 +86,23 @@ export default function EditPersonScreen(): React.JSX.Element {
         />
       }
       footer={
-        <Button
-          label={updateDebtor.isPending ? 'Saving…' : 'Save changes'}
-          onPress={() => void onSubmit()}
-          loading={updateDebtor.isPending}
-          disabled={!dirty || updateDebtor.isPending}
-          fullWidth
-        />
+        debtor ? (
+          <Button
+            label={updateDebtor.isPending ? 'Saving…' : 'Save changes'}
+            onPress={() => void onSubmit()}
+            loading={updateDebtor.isPending}
+            disabled={!dirty || updateDebtor.isPending}
+            fullWidth
+          />
+        ) : undefined
       }
     >
       <Card style={styles.gap} tone="strong">
+        <ErrorBanner
+          error={updateDebtor.error}
+          title="Could not save this person"
+          onDismiss={() => updateDebtor.reset()}
+        />
         <Field
           label="Name"
           value={name}

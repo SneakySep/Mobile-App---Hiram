@@ -8,9 +8,11 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FloatingActionButton } from '@/components/Fab';
+import { InlineError } from '@/components/Feedback';
 import { InlineEmptyState, Screen, ScreenHeader } from '@/components/Screen';
 import { SearchField } from '@/components/SearchField';
 import { DebtorRow } from '@/components/Rows';
+import { ListSkeleton } from '@/components/Skeleton';
 import { useDebtors } from '@/api/queries';
 import { spacing } from '@/theme';
 
@@ -33,7 +35,8 @@ export default function PeopleScreen(): React.JSX.Element {
     <Screen
       hasTabBar
       loading={isLoading && debtors.length === 0}
-      error={error}
+      skeleton={<ListSkeleton rows={5} search />}
+      error={debtors.length > 0 ? undefined : error}
       onRetry={() => void refetch()}
       refreshing={isRefetching}
       onRefresh={() => void refetch()}
@@ -66,6 +69,13 @@ export default function PeopleScreen(): React.JSX.Element {
       />
 
       <View style={styles.list}>
+        {error && debtors.length > 0 ? (
+          <InlineError
+            title="Could not refresh people"
+            error={error}
+            onRetry={() => void refetch()}
+          />
+        ) : null}
         {debtors.length === 0 ? (
           <InlineEmptyState
             title="Nobody found"

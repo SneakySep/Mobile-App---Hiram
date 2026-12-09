@@ -11,10 +11,12 @@ import { useRouter } from 'expo-router';
 import { Card } from '@/components/Button';
 import { Segmented, TogglePill } from '@/components/Choice';
 import { FloatingActionButton } from '@/components/Fab';
+import { InlineError } from '@/components/Feedback';
 import { GlassPressable } from '@/components/GlassPressable';
 import { InlineEmptyState, Screen, ScreenHeader } from '@/components/Screen';
 import { SearchField } from '@/components/SearchField';
 import { DebtRow } from '@/components/Rows';
+import { ListSkeleton } from '@/components/Skeleton';
 import { Text } from '@/components/Text';
 import { SlidersHorizontal, X } from '@/components/icons';
 import { useDebts } from '@/api/queries';
@@ -100,7 +102,8 @@ export default function DebtsScreen(): React.JSX.Element {
     <Screen
       hasTabBar
       loading={isLoading && debts.length === 0}
-      error={error}
+      skeleton={<ListSkeleton rows={5} search filters />}
+      error={debts.length > 0 ? undefined : error}
       onRetry={() => void refetch()}
       refreshing={isRefetching}
       onRefresh={() => void refetch()}
@@ -214,6 +217,13 @@ export default function DebtsScreen(): React.JSX.Element {
       ) : null}
 
       <View style={styles.list}>
+        {error && debts.length > 0 ? (
+          <InlineError
+            title="Could not refresh the ledger"
+            error={error}
+            onRetry={() => void refetch()}
+          />
+        ) : null}
         {debts.length === 0 ? (
           <InlineEmptyState
             title="Nothing matches"

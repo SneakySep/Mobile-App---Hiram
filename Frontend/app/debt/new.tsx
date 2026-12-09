@@ -12,11 +12,13 @@ import { ApiError } from '@/api/client';
 import { Button, Card } from '@/components/Button';
 import { CalendarSheet } from '@/components/CalendarSheet';
 import { DateField } from '@/components/DateField';
+import { ErrorBanner, InlineError } from '@/components/Feedback';
 import { Field } from '@/components/Field';
 import { BackButton, Screen, ScreenHeader } from '@/components/Screen';
 import { SearchField } from '@/components/SearchField';
 import { Section } from '@/components/Section';
 import { Sheet } from '@/components/Sheet';
+import { SectionSkeleton } from '@/components/Skeleton';
 import { Text } from '@/components/Text';
 import {
   Check,
@@ -28,7 +30,7 @@ import {
 } from '@/components/icons';
 import { useCreateDebt, useDebtors } from '@/api/queries';
 import { useAuth } from '@/auth/AuthContext';
-import { successHaptic, tapHaptic } from '@/lib/haptics';
+import { errorHaptic, successHaptic, tapHaptic } from '@/lib/haptics';
 import {
   amount as validateAmount,
   blankToNull,
@@ -46,7 +48,12 @@ export default function NewDebtScreen(): React.JSX.Element {
   const params = useLocalSearchParams<{ debtorId?: string }>();
   const { currency } = useAuth();
   const createDebt = useCreateDebt();
-  const { data: people = [] } = useDebtors();
+  const {
+    data: people = [],
+    isLoading: peopleLoading,
+    error: peopleError,
+    refetch: refetchPeople,
+  } = useDebtors();
 
   const preselectedId = Number.parseInt(String(params.debtorId ?? ''), 10);
   const [debtorId, setDebtorId] = React.useState<number | null>(
@@ -127,6 +134,7 @@ export default function NewDebtScreen(): React.JSX.Element {
 
       router.replace(`/debt/${created.id}`);
     } catch (err) {
+      errorHaptic();
       if (err instanceof ApiError) setErrors(mergeErrors(local, err.fields));
     }
   };
@@ -149,6 +157,11 @@ export default function NewDebtScreen(): React.JSX.Element {
       }
       footer={
         <View style={styles.footer}>
+          <ErrorBanner
+            error={createDebt.error}
+            title="Could not save this debt"
+            onDismiss={() => createDebt.reset()}
+          />
           <Button
             label={createDebt.isPending ? 'Saving…' : 'Save debt'}
             onPress={() => void onSubmit(false)}
@@ -327,7 +340,15 @@ export default function NewDebtScreen(): React.JSX.Element {
           <ChevronRight size={17} color={colors.textFaint} strokeWidth={2} />
         </Pressable>
 
-        {filteredPeople.length === 0 ? (
+        {peopleError ? (
+          <InlineError
+            title="Could not load your people"
+            error={peopleError}
+            onRetry={() => void refetchPeople()}
+          />
+        ) : peopleLoading && people.length === 0 ? (
+          <SectionSkeleton rows={3} />
+        ) : filteredPeople.length === 0 ? (
           <View style={styles.pickerEmpty}>
             <Text style={styles.pickerEmptyText}>
               {people.length === 0
