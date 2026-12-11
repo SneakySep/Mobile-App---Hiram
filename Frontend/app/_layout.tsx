@@ -24,6 +24,7 @@ import {
 } from '@expo-google-fonts/manrope';
 import { AuthProvider, queryClient, useAuth } from '@/auth/AuthContext';
 import { AuroraBackdrop } from '@/components/AuroraBackdrop';
+import { useNotificationTap } from '@/lib/useNotificationTap';
 import { colors, fonts, gradients, shadows, spacing } from '@/theme';
 
 export { RouteErrorBoundary as ErrorBoundary } from '@/components/RouteErrorBoundary';
@@ -55,6 +56,7 @@ export default function RootLayout(): React.JSX.Element {
 
 function Gate(): React.JSX.Element {
   const { status } = useAuth();
+  useNotificationTap();
 
   if (status === 'bootstrapping') {
     return <Splash message="Opening your ledger…" />;

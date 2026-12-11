@@ -5,11 +5,11 @@
  */
 
 import React from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Button, Card } from '@/components/Button';
-import { Segmented } from '@/components/Choice';
+import { Segmented, ToggleSwitch } from '@/components/Choice';
 import { ErrorBanner, InlineError } from '@/components/Feedback';
 import { Field } from '@/components/Field';
 import { HeroSheen } from '@/components/Glass';
@@ -20,25 +20,33 @@ import { StatTile } from '@/components/Stats';
 import { Text } from '@/components/Text';
 import {
   BadgeCheck,
+  BellRing,
   ChevronDown,
   ChevronRight,
   CircleUserRound,
+  Download,
   ExternalLink,
   Heart,
   Lock,
   LogOut,
+  Printer,
   Server,
   ShieldCheck,
   Trash,
   WalletCards,
 } from '@/components/icons';
 import { ApiError, getApiBaseUrl } from '@/api/client';
-import { useStats, useUpdateProfile } from '@/api/queries';
+import { useDebts, useStats, useUpdateProfile } from '@/api/queries';
+import { syncApi } from '@/api/sync';
 import { useAuth } from '@/auth/AuthContext';
-import { confirmAction } from '@/lib/dialogs';
+import { confirmAction, notify } from '@/lib/dialogs';
 import { errorHaptic, successHaptic, tapHaptic } from '@/lib/haptics';
 import { currency as validateCurrency, maxLength, mergeErrors, required, type FieldErrors } from '@/lib/validation';
-import { formatMoney } from '@/lib/format';
+import { formatMoney, todayDateOnly } from '@/lib/format';
+import { printHtml, saveTextFile } from '@/lib/fileExport';
+import { ledgerCsv, ledgerFileName, statementHtml } from '@/lib/ledgerExport';
+import { getReminderPreference, setReminderPreference } from '@/lib/preferences';
+import { cancelReminders, requestReminderPermission, syncReminders } from '@/lib/reminders';
 import { colors, fonts, gradients, radii, shadows, spacing } from '@/theme';
 
 const SUGGESTED_CURRENCIES = ['PHP', 'USD', 'EUR', 'JPY'];
@@ -50,6 +58,25 @@ export default function ProfileScreen(): React.JSX.Element {
   const { user, currency, signOut, refreshUser } = useAuth();
   const stats = useStats();
   const updateProfile = useUpdateProfile();
+  const ledger = useDebts({ sort: 'due_soon' });
+
+  const [remindersOn, setRemindersOn] = React.useState(false);
+  const [remindersReady, setRemindersReady] = React.useState(false);
+  const [reminderBusy, setReminderBusy] = React.useState(false);
+  const [exporting, setExporting] = React.useState<'csv' | 'statement' | null>(null);
+  const [exportError, setExportError] = React.useState<unknown>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    void getReminderPreference().then((enabled) => {
+      if (!active) return;
+      setRemindersOn(enabled);
+      setRemindersReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Draft overrides: null means "not edited", so the fields always mirror the
   // server user until the visitor touches them (no state-sync effect needed).
@@ -87,6 +114,79 @@ export default function ProfileScreen(): React.JSX.Element {
     } catch (err) {
       errorHaptic();
       if (err instanceof ApiError) setErrors(mergeErrors(local, err.fields));
+    }
+  };
+
+  const onToggleReminders = async (next: boolean): Promise<void> => {
+    if (reminderBusy) return;
+    setReminderBusy(true);
+
+    try {
+      if (!next) {
+        await setReminderPreference(false);
+        await cancelReminders();
+        setRemindersOn(false);
+        return;
+      }
+
+      const granted = await requestReminderPermission();
+      if (!granted) {
+        notify(
+          'Notifications are blocked',
+          Platform.OS === 'web'
+            ? 'Allow notifications for this site in your browser settings, then try again.'
+            : 'Allow notifications for Hiram in your device settings, then try again.',
+        );
+        return;
+      }
+
+      await setReminderPreference(true);
+      setRemindersOn(true);
+      await syncReminders(ledger.data ?? [], currency);
+      successHaptic();
+    } catch {
+      errorHaptic();
+      notify('Could not update reminders', 'Please try again in a moment.');
+    } finally {
+      setReminderBusy(false);
+    }
+  };
+
+  const onExportCsv = async (): Promise<void> => {
+    if (exporting !== null) return;
+    setExporting('csv');
+    setExportError(null);
+
+    try {
+      const snapshot = await syncApi.snapshot();
+      await saveTextFile({
+        name: ledgerFileName(todayDateOnly()),
+        mimeType: 'text/csv',
+        text: ledgerCsv(snapshot),
+      });
+      successHaptic();
+    } catch (err) {
+      errorHaptic();
+      setExportError(err);
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const onPrintStatement = async (): Promise<void> => {
+    if (exporting !== null) return;
+    setExporting('statement');
+    setExportError(null);
+
+    try {
+      const snapshot = await syncApi.snapshot();
+      await printHtml(statementHtml(snapshot, user));
+      successHaptic();
+    } catch (err) {
+      errorHaptic();
+      setExportError(err);
+    } finally {
+      setExporting(null);
     }
   };
 
@@ -230,6 +330,78 @@ export default function ProfileScreen(): React.JSX.Element {
             </View>
           </>
         )}
+      </Section>
+
+      <Section title="Reminders">
+        <Card style={styles.gap}>
+          <View style={styles.reminderRow}>
+            <View style={styles.cardIcon}>
+              <BellRing size={18} color={colors.primary} strokeWidth={1.9} />
+            </View>
+            <View style={styles.reminderText}>
+              <Text style={styles.cardTitle}>Due-date reminders</Text>
+              <Text style={styles.cardSubtitle}>
+                {Platform.OS === 'web'
+                  ? 'A browser nudge when a payment is due.'
+                  : 'A local notification at 9:00 AM on the due date.'}
+              </Text>
+            </View>
+            <ToggleSwitch
+              label="Due-date reminders"
+              value={remindersOn}
+              onChange={(value) => void onToggleReminders(value)}
+              disabled={!remindersReady || reminderBusy}
+            />
+          </View>
+          <Text style={styles.reminderHint}>
+            {remindersOn
+              ? Platform.OS === 'web'
+                ? 'Shown while Hiram is open, once per day. Stored on this device only.'
+                : 'Scheduled on this device for every open debt with a future due date.'
+              : 'Stored on this device only. Hiram never uploads notification data.'}
+          </Text>
+        </Card>
+      </Section>
+
+      <Section title="Export">
+        <Card padded={false} tone="strong">
+          {exportError ? (
+            <View style={styles.exportError}>
+              <ErrorBanner
+                error={exportError}
+                title="Export failed"
+                onDismiss={() => setExportError(null)}
+              />
+            </View>
+          ) : null}
+          <SettingsRow
+            icon={Download}
+            label={exporting === 'csv' ? 'Preparing spreadsheet…' : 'Ledger spreadsheet'}
+            detail="Every debt and payment in one CSV file."
+            trailing={
+              exporting === 'csv' ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
+              )
+            }
+            onPress={exporting === null ? () => void onExportCsv() : undefined}
+          />
+          <View style={styles.separator} />
+          <SettingsRow
+            icon={Printer}
+            label={exporting === 'statement' ? 'Preparing statement…' : 'Print statement'}
+            detail="A per-person balance sheet, ready to save as PDF."
+            trailing={
+              exporting === 'statement' ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
+              )
+            }
+            onPress={exporting === null ? () => void onPrintStatement() : undefined}
+          />
+        </Card>
       </Section>
 
       <Section title="Account">
@@ -446,6 +618,16 @@ const styles = StyleSheet.create({
   cardTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },
   cardSubtitle: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },
   tileRow: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },
+  reminderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  reminderText: { flex: 1, gap: 2 },
+  reminderHint: {
+    fontFamily: fonts.regular,
+    fontSize: 11.5,
+    lineHeight: 17,
+    color: colors.textMuted,
+    marginLeft: 48,
+  },
+  exportError: { padding: spacing.md, paddingBottom: 0 },
   settingsRow: {
     flexDirection: 'row',
     alignItems: 'center',

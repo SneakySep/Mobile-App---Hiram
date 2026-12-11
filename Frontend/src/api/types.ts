@@ -128,6 +128,14 @@ export interface CollectionDay {
   total: string;
 }
 
+/** GET /sync without `since` returns every active row for the account. */
+export interface SyncSnapshot {
+  serverTime: string;
+  debtors: Debtor[];
+  debts: Debt[];
+  payments: Payment[];
+}
+
 export interface StatsSummary {
   totalLent: string;
   totalCollected: string;

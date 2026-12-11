@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { tapHaptic } from '@/lib/haptics';
 import { colors, fonts, gradients, radii, spacing } from '@/theme';
@@ -108,6 +108,45 @@ export function TogglePill({ label, value, onChange }: ToggleProps): React.JSX.E
   );
 }
 
+interface ToggleSwitchProps {
+  label: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}
+
+/** Compact glass on/off switch for settings that persist on this device. */
+export function ToggleSwitch({
+  label,
+  value,
+  onChange,
+  disabled = false,
+}: ToggleSwitchProps): React.JSX.Element {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value, disabled }}
+      aria-checked={value}
+      aria-disabled={disabled}
+      disabled={disabled}
+      hitSlop={8}
+      onPress={() => {
+        tapHaptic();
+        onChange(!value);
+      }}
+      style={({ pressed }) => [
+        styles.switchTrack,
+        value ? styles.switchTrackOn : null,
+        disabled ? styles.switchDisabled : null,
+        pressed ? styles.switchPressed : null,
+      ]}
+    >
+      <View style={[styles.switchKnob, value ? styles.switchKnobOn : null]} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
   scrollRow: { alignItems: 'flex-start', gap: spacing.sm, paddingRight: spacing.sm },
@@ -131,4 +170,32 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.textMuted },
   chipTextActive: { color: colors.primaryText, fontFamily: fonts.bold },
   toggleContent: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  switchTrack: {
+    width: 50,
+    height: 30,
+    padding: 3,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(9, 60, 70, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.7)',
+    justifyContent: 'center',
+  },
+  switchTrackOn: {
+    backgroundColor: colors.primary,
+    borderColor: 'rgba(255, 255, 255, 0.45)',
+  },
+  switchKnob: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#063B47',
+    shadowOpacity: 0.18,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  switchKnobOn: { transform: [{ translateX: 20 }] },
+  switchDisabled: { opacity: 0.45 },
+  switchPressed: { opacity: 0.8 },
 });

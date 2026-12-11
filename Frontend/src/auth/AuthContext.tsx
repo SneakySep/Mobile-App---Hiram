@@ -14,6 +14,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { ApiError, configureApi, resetUnauthorizedState, setUnauthorizedHandler } from '@/api/client';
 import { authApi, type SignInInput, type SignUpInput } from '@/api/auth';
 import type { User } from '@/api/types';
+import { cancelReminders } from '@/lib/reminders';
 import { clearToken, loadToken, peekToken, saveToken } from '@/lib/tokenStore';
 
 export type AuthStatus = 'bootstrapping' | 'signedOut' | 'signedIn';
@@ -68,6 +69,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
   }, []);
 
   const hardSignOut = useCallback(async (reason?: string) => {
+    // Scheduled reminders carry debtor names, so clear them with the session.
+    await cancelReminders().catch(() => undefined);
     await clearToken();
     queryClient.clear();
     setUser(null);

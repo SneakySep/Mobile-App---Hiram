@@ -37,6 +37,34 @@ shows a retry that stays scoped to the part of the page it broke.
   </tr>
 </table>
 
+## Reminders and exports
+
+Both features live on the Profile tab and work from the ledger already loaded on
+the device; no extra API endpoints or background service are required.
+
+- **Due-date reminders** - turn on the device-local switch once and allow
+  notifications. On Android and iPhone the app schedules one local notification
+  at 9:00 AM on each open debt's due date. On the web it shows one grouped
+  browser notification per day when a due date has arrived, but only while Hiram
+  is open; browsers cannot run a scheduler after the tab is closed.
+- Reminder preferences stay on the device (`SecureStore` on native,
+  `localStorage` on web). Scheduling is refreshed from the ledger, signing out
+  clears native schedules (notifications can contain debtor names), and tapping
+  a native reminder opens that debt. Hiram does not send push notifications or
+  upload notification data.
+- **Ledger spreadsheet** - downloads a CSV of every active debt and payment,
+  with a running outstanding balance. The file opens directly in Excel, Numbers,
+  or Google Sheets.
+- **Print statement** - builds an ink-friendly per-person statement with totals
+  and balances, then opens the system print dialog. Choose **Save as PDF** there
+  to keep a copy. On Android and iPhone the CSV goes through the share sheet and
+  the statement through the native print sheet.
+
+Soft-deleted debts are excluded from both exports because they come from the
+same active-ledger snapshot the app uses everywhere else. If notification
+permission was denied, enable it for Hiram (or the site, on web) in the system
+settings before toggling reminders on again.
+
 ## Stack
 
 - **Frontend:** Expo, React Native, Expo Router
@@ -344,6 +372,10 @@ manual dispatch:
   IP per hour. Wait for the window to pass, delete the
   `hiram-throttle-*.json` files from the system temp directory, or clear them
   inside Docker with `docker compose exec backend sh -c "rm -f /tmp/hiram-throttle-*.json"`.
+- **No due-date reminder appears:** allow notifications for Hiram (or for the
+  site, on web). Native reminders fire at 9:00 AM on a debt's due date and skip
+  debts that are already settled or have no future due date. Web reminders are
+  checked only while Hiram is open and show at most once per day.
 - **Phone cannot connect:** check that both devices are on the same Wi-Fi, the
   firewall rules exist, and the network profile is Private. Guest Wi-Fi with
   client isolation will block phone-to-PC traffic.
