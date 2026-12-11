@@ -80,7 +80,7 @@ final class Debt extends Model
      */
     public static function find(int $id, int $userId): ?array
     {
-        $statement = static::db()->prepare(self::BASE_SELECT . ' AND de.id = ?');
+        $statement = static::db()->prepare(self::BASE_SELECT . ' AND de.id = ? AND de.deleted_at IS NULL');
         $statement->execute([$userId, $id]);
         $row = $statement->fetch();
 
@@ -178,6 +178,11 @@ final class Debt extends Model
 
     public static function softDelete(int $id, int $userId): bool
     {
+        // Do not "delete" a row that is already in the recycle bin.
+        if (static::find($id, $userId) === null) {
+            return false;
+        }
+
         return static::updateById($id, $userId, ['deleted_at' => date('Y-m-d H:i:s')]) > 0;
     }
 

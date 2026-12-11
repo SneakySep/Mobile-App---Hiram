@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend lint + API tests
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: hiramroot
+          MYSQL_ROOT_HOST: "%"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -phiramroot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: pdo, pdo_mysql, mbstring
+          coverage: none
+
+      - name: Lint PHP
+        working-directory: Backend
+        run: |
+          set -euo pipefail
+          errors=0
+          while IFS= read -r -d '' file; do
+            if ! php -l "$file" > /dev/null; then
+              errors=$((errors + 1))
+            fi
+          done < <(find . -name '*.php' -print0)
+          echo "PHP lint errors: $errors"
+          test "$errors" -eq 0
+
+      - name: Install database
+        working-directory: Backend
+        run: |
+          cat > .env <<'EOF'
+          APP_DEBUG=true
+          DB_HOST=127.0.0.1
+          DB_PORT=3306
+          DB_NAME=hiram_db
+          DB_USER=root
+          DB_PASS=hiramroot
+          TOKEN_TTL_DAYS=30
+          CORS_ORIGIN=*
+          EOF
+          php database/install.php --noseed
+
+      - name: Start the API
+        working-directory: Backend
+        run: |
+          set -euo pipefail
+          php -S 127.0.0.1:8080 -t public public/index.php > /tmp/hiram-api.log 2>&1 &
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/api/health > /dev/null; then
+              echo "API is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "API failed to start:"
+          cat /tmp/hiram-api.log
+          exit 1
+
+      - name: Run API regression suite
+        working-directory: Backend
+        env:
+          TEST_API_URL: http://127.0.0.1:8080/api
+        run: php tests/api-tests.php
+
+  frontend:
+    name: Frontend typecheck + lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: Frontend
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint

@@ -277,6 +277,50 @@ If you serve `Backend\public` through XAMPP Apache instead of the PHP built-in
 server, set `EXPO_PUBLIC_API_URL` to that Apache URL and keep `APP_URL` in
 `Backend\.env` in sync.
 
+## Tests and CI
+
+### API regression suite
+
+`Backend\tests\api-tests.php` is a dependency-free PHP suite that exercises the
+live API: auth and rate limiting, money math, soft delete/restore, password
+changes with session revocation, and tenant isolation. It creates a throwaway
+account per run, so it never reads or changes the demo data. Any failed check
+exits non-zero.
+
+With the Docker stack or the PHP server running:
+
+```powershell
+php Backend\tests\api-tests.php
+```
+
+The suite defaults to `http://localhost:3000/api`. Point it somewhere else with
+`TEST_API_URL`:
+
+```powershell
+$env:TEST_API_URL = 'http://localhost/MA%20Hiram/Backend/public/api'
+php Backend\tests\api-tests.php
+```
+
+If you run it many times in an hour, the registration throttle (10 new accounts
+per IP) can start rejecting test users. Clear the file-backed counters inside
+the Docker backend:
+
+```powershell
+docker compose exec backend sh -c "rm -f /tmp/hiram-throttle-*.json"
+```
+
+`Backend\tests\api-smoke.ps1` remains available as a verbose, print-only probe
+when you want to see every status code while debugging.
+
+### GitHub Actions
+
+`.github/workflows/ci.yml` runs on every push to `main`, every pull request, and
+manual dispatch:
+
+- **Backend:** PHP lint for every file, a MySQL 8 service, the installer against
+  a fresh database, then the full API regression suite.
+- **Frontend:** `npm ci`, `npm run typecheck`, and `npm run lint`.
+
 ## Troubleshooting
 
 - **Docker Desktop is unable to start:** enable the Windows Virtual Machine
@@ -297,8 +341,9 @@ server, set `EXPO_PUBLIC_API_URL` to that Apache URL and keep `APP_URL` in
   running, then open `http://localhost:3000/api/health` on the PC.
 - **"Too many attempts" after repeated sign-in tests:** the API allows 20 login
   attempts per IP and 5 per account in 15 minutes, and 10 new registrations per
-  IP per hour. Wait for the window to pass, or delete the
-  `hiram-throttle-*.json` files from the system temp directory.
+  IP per hour. Wait for the window to pass, delete the
+  `hiram-throttle-*.json` files from the system temp directory, or clear them
+  inside Docker with `docker compose exec backend sh -c "rm -f /tmp/hiram-throttle-*.json"`.
 - **Phone cannot connect:** check that both devices are on the same Wi-Fi, the
   firewall rules exist, and the network profile is Private. Guest Wi-Fi with
   client isolation will block phone-to-PC traffic.
