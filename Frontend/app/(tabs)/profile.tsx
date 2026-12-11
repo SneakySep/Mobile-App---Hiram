@@ -7,6 +7,7 @@
 import React from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { Button, Card } from '@/components/Button';
 import { Segmented } from '@/components/Choice';
 import { ErrorBanner, InlineError } from '@/components/Feedback';
@@ -20,12 +21,15 @@ import { Text } from '@/components/Text';
 import {
   BadgeCheck,
   ChevronDown,
+  ChevronRight,
   CircleUserRound,
   ExternalLink,
   Heart,
+  Lock,
   LogOut,
   Server,
   ShieldCheck,
+  Trash,
   WalletCards,
 } from '@/components/icons';
 import { ApiError, getApiBaseUrl } from '@/api/client';
@@ -42,6 +46,7 @@ const CURRENCY_OPTIONS = SUGGESTED_CURRENCIES.map((code) => ({ value: code, labe
 type IconComponent = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
 export default function ProfileScreen(): React.JSX.Element {
+  const router = useRouter();
   const { user, currency, signOut, refreshUser } = useAuth();
   const stats = useStats();
   const updateProfile = useUpdateProfile();
@@ -229,6 +234,22 @@ export default function ProfileScreen(): React.JSX.Element {
 
       <Section title="Account">
         <Card padded={false} tone="strong">
+          <SettingsRow
+            icon={Lock}
+            label="Change password"
+            detail="Update the password used to sign in."
+            trailing={<ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />}
+            onPress={() => router.push('/password')}
+          />
+          <View style={styles.separator} />
+          <SettingsRow
+            icon={Trash}
+            label="Recently deleted"
+            detail="Restore people or debts you removed."
+            trailing={<ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />}
+            onPress={() => router.push('/trash')}
+          />
+          <View style={styles.separator} />
           <SettingsRow
             icon={ShieldCheck}
             label="Private ledger"

@@ -152,11 +152,28 @@ Show 'health' (Call 'GET' '/health')
 Write-Output ''
 Write-Output '=== SOFT DELETE ==='
 $tmp = Call 'POST' '/debtors' @{ name = 'Temp Person' } $token
-Call 'POST' '/debts' @{ debtorId = $tmp.b.data.id; amount = '100' } $token | Out-Null
+$tmpDebt = Call 'POST' '/debts' @{ debtorId = $tmp.b.data.id; amount = '100' } $token
 $before = Call 'GET' '/stats/summary' $null $token
 Show 'delete debtor' (Call 'DELETE' "/debtors/$($tmp.b.data.id)" $null $token)
 $after = Call 'GET' '/stats/summary' $null $token
 Write-Output ("     -> debtCount {0} -> {1}" -f $before.b.data.debtCount, $after.b.data.debtCount)
+
+Write-Output ''
+Write-Output '=== TRASH / RESTORE ==='
+Show 'trash lists person' (Call 'GET' '/trash' $null $token)
+Show 'restore debt first (409)' (Call 'POST' "/trash/debts/$($tmpDebt.b.data.id)/restore" $null $token)
+$restorePerson = Call 'POST' "/trash/debtors/$($tmp.b.data.id)/restore" $null $token
+Show 'restore person' $restorePerson
+Show 'restore person again (404)' (Call 'POST' "/trash/debtors/$($tmp.b.data.id)/restore" $null $token)
+Show 'person back' (Call 'GET' "/debtors/$($tmp.b.data.id)" $null $token)
+Show 'debt back' (Call 'GET' "/debts/$($tmpDebt.b.data.id)" $null $token)
+
+$trashDebt = Call 'POST' '/debts' @{ debtorId = $debtorId; amount = '42' } $token
+Call 'DELETE' "/debts/$($trashDebt.b.data.id)" $null $token | Out-Null
+Show 'trash lists debt' (Call 'GET' '/trash' $null $token)
+Show 'restore debt' (Call 'POST' "/trash/debts/$($trashDebt.b.data.id)/restore" $null $token)
+Show 'debt back' (Call 'GET' "/debts/$($trashDebt.b.data.id)" $null $token)
+Show 'restore missing debt (404)' (Call 'POST' '/trash/debts/999999/restore' $null $token)
 
 Write-Output ''
 Write-Output '=== TENANT ISOLATION ==='
@@ -167,7 +184,28 @@ Show 'other: my debtor (404)' (Call 'GET' "/debtors/$debtorId" $null $otherToken
 Show 'other: pay my debt (404)' (Call 'POST' "/debts/$debtId/payments" @{ amount = 5 } $otherToken)
 
 Write-Output ''
+Write-Output '=== PASSWORD CHANGE ==='
+Show 'new password without current (422)' (Call 'PUT' '/auth/profile' @{ password = 'newsecret9' } $token)
+Show 'new password wrong current (422)' (Call 'PUT' '/auth/profile' @{ password = 'newsecret9'; currentPassword = 'wrongpass' } $token)
+Show 'change password' (Call 'PUT' '/auth/profile' @{ password = 'newsecret9'; currentPassword = 'secret123' } $token)
+Show 'old password rejected (401)' (Call 'POST' '/auth/login' @{ email = $email; password = 'secret123' })
+$relogin = Call 'POST' '/auth/login' @{ email = $email; password = 'newsecret9' }
+Show 'new password works' $relogin
+Show 'me still valid after change' (Call 'GET' '/auth/me' $null $token)
+
+Write-Output ''
 Write-Output '=== LOGOUT ==='
 Show 'logout' (Call 'POST' '/auth/logout' $null $token)
 Show 'me after logout (401)' (Call 'GET' '/auth/me' $null $token)
+Call 'POST' '/auth/logout' $null $relogin.b.data.token | Out-Null
+Call 'POST' '/auth/logout' $null $otherToken | Out-Null
+
+Write-Output ''
+Write-Output '=== RATE LIMIT ==='
+$limitEmail = 'limit' + (Get-Random -Maximum 99999) + '@hiram.app'
+$limited = $null
+for ($i = 0; $i -lt 6; $i++) {
+    $limited = Call 'POST' '/auth/login' @{ email = $limitEmail; password = 'wrongpass' }
+}
+Show 'login throttled (429)' $limited
 

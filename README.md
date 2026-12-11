@@ -295,6 +295,10 @@ server, set `EXPO_PUBLIC_API_URL` to that Apache URL and keep `APP_URL` in
   `docker compose up -d --build`. This deletes the Docker database volume.
 - **Cannot reach the server (non-Docker):** confirm MySQL and the PHP API are
   running, then open `http://localhost:3000/api/health` on the PC.
+- **"Too many attempts" after repeated sign-in tests:** the API allows 20 login
+  attempts per IP and 5 per account in 15 minutes, and 10 new registrations per
+  IP per hour. Wait for the window to pass, or delete the
+  `hiram-throttle-*.json` files from the system temp directory.
 - **Phone cannot connect:** check that both devices are on the same Wi-Fi, the
   firewall rules exist, and the network profile is Private. Guest Wi-Fi with
   client isolation will block phone-to-PC traffic.

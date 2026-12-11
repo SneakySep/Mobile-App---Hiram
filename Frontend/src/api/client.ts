@@ -41,6 +41,7 @@ export class ApiError extends Error {
 type TokenGetter = () => string | null;
 
 const DEV_API_PORT = '3000';
+const REQUEST_TIMEOUT_MS = 15_000;
 
 function withoutTrailingSlashes(value: string): string {
   return value.replace(/\/+$/, '');
@@ -212,19 +213,35 @@ async function request<T>(method: string, path: string, body?: RequestBody, quer
     headers['Content-Type'] = 'application/json';
   }
 
+  // A fetch with no timeout can hang forever on a half-open connection, which
+  // leaves every screen stuck on its skeleton. Abort after 15 seconds.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   let response: Response;
   try {
     response = await fetch(url, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
     });
   } catch {
+    if (controller.signal.aborted) {
+      throw new ApiError(
+        0,
+        'timeout',
+        'The server took too long to respond. Check your connection and try again.',
+      );
+    }
+
     throw new ApiError(
       0,
       'network_error',
       'Cannot reach the server. Check that the Hiram API is running (Docker or PHP) and that this device is on the same Wi-Fi as the server.',
     );
+  } finally {
+    clearTimeout(timeout);
   }
 
   const text = await response.text();

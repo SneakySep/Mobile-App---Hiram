@@ -9,6 +9,7 @@ use App\Controllers\HealthController;
 use App\Controllers\PaymentController;
 use App\Controllers\StatsController;
 use App\Controllers\SyncController;
+use App\Controllers\TrashController;
 use App\Core\Router;
 
 /**
@@ -47,6 +48,10 @@ return static function (Router $router): void {
 
     $router->get('/api/stats/summary', [StatsController::class, 'summary'], $auth);
     $router->get('/api/sync', [SyncController::class, 'changes'], $auth);
+
+    $router->get('/api/trash', [TrashController::class, 'index'], $auth);
+    $router->post('/api/trash/debtors/:id/restore', [TrashController::class, 'restoreDebtor'], $auth);
+    $router->post('/api/trash/debts/:id/restore', [TrashController::class, 'restoreDebt'], $auth);
 
     // Root of the API - handy when you open it in a browser.
     $router->get('/', [HealthController::class, 'index']);

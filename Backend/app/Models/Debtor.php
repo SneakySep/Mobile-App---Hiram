@@ -18,7 +18,7 @@ final class Debtor extends Model
     public static function allForUser(int $userId, ?string $search = null): array
     {
         $sql = 'SELECT d.*,
-                       COUNT(de.id) AS debt_count,
+                       COUNT(CASE WHEN de.deleted_at IS NULL THEN de.id END) AS debt_count,
                        COALESCE(SUM(CASE WHEN de.deleted_at IS NULL THEN de.amount ELSE 0 END), 0) AS total_amount,
                        COALESCE(SUM(CASE WHEN de.deleted_at IS NULL THEN
                             (de.amount - (
@@ -59,6 +59,44 @@ final class Debtor extends Model
         $row = static::findForUser($id, $userId);
 
         return $row === null ? null : self::present($row);
+    }
+
+    /**
+     * @return array<string,mixed>|null
+     */
+    public static function findWithTrashed(int $id, int $userId): ?array
+    {
+        return static::findForUser($id, $userId, true);
+    }
+
+    /**
+     * People currently in the recycle bin, with how many debts disappeared
+     * alongside them.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function trashedForUser(int $userId): array
+    {
+        $statement = static::db()->prepare(
+            'SELECT d.*,
+                    COUNT(CASE WHEN de.deleted_at IS NOT NULL THEN de.id END) AS deleted_debt_count
+             FROM debtors d
+             LEFT JOIN debts de ON de.debtor_id = d.id
+             WHERE d.user_id = ? AND d.deleted_at IS NOT NULL
+             GROUP BY d.id
+             ORDER BY d.deleted_at DESC'
+        );
+        $statement->execute([$userId]);
+
+        /** @var list<array<string,mixed>> $rows */
+        $rows = $statement->fetchAll();
+
+        return array_map([self::class, 'present'], $rows);
+    }
+
+    public static function restore(int $id, int $userId): bool
+    {
+        return static::updateById($id, $userId, ['deleted_at' => null]) > 0;
     }
 
     /**
@@ -109,6 +147,7 @@ final class Debtor extends Model
             'phone' => $row['phone'] ?? null,
             'note' => $row['note'] ?? null,
             'debtCount' => isset($row['debt_count']) ? (int) $row['debt_count'] : null,
+            'deletedDebtCount' => isset($row['deleted_debt_count']) ? (int) $row['deleted_debt_count'] : null,
             'totalAmount' => isset($row['total_amount']) ? number_format((float) $row['total_amount'], 2, '.', '') : null,
             'outstandingAmount' => isset($row['outstanding_amount'])
                 ? number_format((float) $row['outstanding_amount'], 2, '.', '')

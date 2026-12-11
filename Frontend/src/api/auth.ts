@@ -16,8 +16,10 @@ export interface SignInInput {
 export interface ProfileUpdateInput {
   name?: string;
   currency?: string;
-  /** Minimum 8 characters. Changing it invalidates nothing server-side, but keep the token. */
+  /** Minimum 8 characters. Requires `currentPassword`; other sessions are revoked. */
   password?: string;
+  /** Required whenever `password` is present. */
+  currentPassword?: string;
 }
 
 export const authApi = {

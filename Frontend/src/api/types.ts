@@ -56,6 +56,8 @@ export interface Debtor {
   note: string | null;
   /** Only populated by GET /debtors; the detail endpoint returns null. */
   debtCount: number | null;
+  /** Only populated by GET /trash: debts that disappeared with the person. */
+  deletedDebtCount: number | null;
   totalAmount: string | null;
   outstandingAmount: string | null;
   overdueCount: number | null;

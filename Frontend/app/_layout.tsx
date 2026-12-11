@@ -74,6 +74,8 @@ function Gate(): React.JSX.Element {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="debt" />
         <Stack.Screen name="person" />
+        <Stack.Screen name="password" />
+        <Stack.Screen name="trash" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

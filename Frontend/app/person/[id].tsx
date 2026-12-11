@@ -69,8 +69,8 @@ export default function PersonDetailScreen(): React.JSX.Element {
       title: 'Delete this person?',
       message:
         debtCount === null
-          ? 'All of their debts will also be removed. This cannot be undone.'
-          : `Their ${debtCount} debt${debtCount === 1 ? '' : 's'} will also be removed. This cannot be undone.`,
+          ? 'All of their debts will also be removed. You can restore them from Recently deleted.'
+          : `Their ${debtCount} debt${debtCount === 1 ? '' : 's'} will also be removed. You can restore them from Recently deleted.`,
       confirmLabel: 'Delete',
       destructive: true,
     });
@@ -268,8 +268,8 @@ export default function PersonDetailScreen(): React.JSX.Element {
                 <Text style={styles.deleteTitle}>Delete this person</Text>
                 <Text style={styles.deleteBody}>
                   {debtCount === null
-                    ? 'This also removes all of their debts. This cannot be undone.'
-                    : `This also removes their ${debtCount} debt${debtCount === 1 ? '' : 's'}. This cannot be undone.`}
+                    ? 'This also removes all of their debts. You can restore them from Recently deleted.'
+                    : `This also removes their ${debtCount} debt${debtCount === 1 ? '' : 's'}. You can restore them from Recently deleted.`}
                 </Text>
               </View>
             </View>

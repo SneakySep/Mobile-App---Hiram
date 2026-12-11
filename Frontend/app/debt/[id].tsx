@@ -18,7 +18,7 @@ import { HeroSheen } from '@/components/Glass';
 import { DebtStatusChip } from '@/components/StatusChip';
 import { DetailRow, Section } from '@/components/Section';
 import { PaymentRow } from '@/components/Rows';
-import { BackButton, Screen, ScreenHeader } from '@/components/Screen';
+import { ActionText, BackButton, Screen, ScreenHeader } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { DetailSkeleton } from '@/components/Skeleton';
 import { ProgressBar, fittedMoneySize } from '@/components/Stats';
@@ -209,7 +209,7 @@ export default function DebtDetailScreen(): React.JSX.Element {
 
     const confirmed = await confirmAction({
       title: 'Delete this debt?',
-      message: `${debt.debtorName ?? 'This'} will lose this record. This cannot be undone.`,
+      message: `${debt.debtorName ?? 'This'} will lose this record. You can restore it from Recently deleted.`,
       confirmLabel: 'Delete',
       destructive: true,
     });
@@ -246,6 +246,11 @@ export default function DebtDetailScreen(): React.JSX.Element {
           title={debt?.debtorName ?? 'Debt'}
           subtitle={headerTiming}
           left={<BackButton onPress={() => router.back()} />}
+          right={
+            debt ? (
+              <ActionText label="Edit" onPress={() => router.push(`/debt/edit?id=${debt.id}`)} />
+            ) : undefined
+          }
         />
       }
       footer={
@@ -501,7 +506,7 @@ export default function DebtDetailScreen(): React.JSX.Element {
               <ActionRow
                 icon={Trash}
                 label="Delete debt"
-                detail="Remove this record permanently."
+                detail="Move this record to Recently deleted."
                 danger
                 onPress={() => {
                   setActionsOpen(false);

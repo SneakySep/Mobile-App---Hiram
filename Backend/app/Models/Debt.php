@@ -113,6 +113,47 @@ final class Debt extends Model
     }
 
     /**
+     * Individually deleted debts whose person still exists. Debts that were
+     * removed together with their person appear under that person instead.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function trashedForUser(int $userId): array
+    {
+        $statement = static::db()->prepare(
+            self::BASE_SELECT . '
+             AND de.deleted_at IS NOT NULL
+             AND dr.deleted_at IS NULL
+             ORDER BY de.deleted_at DESC'
+        );
+        $statement->execute([$userId]);
+
+        /** @var list<array<string,mixed>> $rows */
+        $rows = $statement->fetchAll();
+
+        return array_map([self::class, 'present'], $rows);
+    }
+
+    public static function restore(int $id, int $userId): bool
+    {
+        return static::updateById($id, $userId, ['deleted_at' => null]) > 0;
+    }
+
+    /**
+     * Bring back every debt that was soft-deleted with a person.
+     */
+    public static function restoreForDebtor(int $debtorId, int $userId): int
+    {
+        $statement = static::db()->prepare(
+            'UPDATE debts SET deleted_at = NULL
+             WHERE debtor_id = ? AND user_id = ? AND deleted_at IS NOT NULL'
+        );
+        $statement->execute([$debtorId, $userId]);
+
+        return $statement->rowCount();
+    }
+
+    /**
      * @param array<string,mixed> $data
      */
     public static function create(int $userId, array $data): int

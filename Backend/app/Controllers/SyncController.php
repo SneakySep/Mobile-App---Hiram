@@ -103,7 +103,7 @@ final class SyncController
     private function allPayments(int $userId): array
     {
         $statement = \App\Config\Database::connection()->prepare(
-            'SELECT * FROM payments WHERE user_id = ? ORDER BY paid_at ASC'
+            'SELECT * FROM payments WHERE user_id = ? AND deleted_at IS NULL ORDER BY paid_at ASC'
         );
         $statement->execute([$userId]);
 

@@ -53,9 +53,25 @@ export function amount(value: string, options: { required?: boolean; max?: numbe
 export const dateOnly = (value: string): string | null => {
   const trimmed = value.trim();
   if (trimmed === '') return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return 'Use the format YYYY-MM-DD.';
-  const date = new Date(`${trimmed}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return 'That date does not exist.';
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!match) return 'Use the format YYYY-MM-DD.';
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  // `new Date('2026-02-31T00:00:00')` rolls over to March 3 instead of
+  // failing, so compare the parsed components back to the input.
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return 'That date does not exist.';
+  }
+
   return null;
 };
 

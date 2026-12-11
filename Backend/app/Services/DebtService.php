@@ -99,7 +99,10 @@ final class DebtService
                 COALESCE(SUM(CASE WHEN de.status <> 'settled' AND de.due_date IS NOT NULL
                                   AND de.due_date < :today THEN 1 ELSE 0 END), 0) AS overdue_count,
                 COALESCE(SUM(CASE WHEN de.status <> 'settled' AND de.due_date IS NOT NULL
-                                  AND de.due_date < :today2 THEN de.amount ELSE 0 END), 0) AS overdue_amount
+                                  AND de.due_date < :today2 THEN GREATEST(de.amount - (
+                                      SELECT COALESCE(SUM(p.amount), 0) FROM payments p
+                                      WHERE p.debt_id = de.id AND p.deleted_at IS NULL
+                                  ), 0) ELSE 0 END), 0) AS overdue_amount
              FROM debts de
              WHERE de.user_id = :user_id AND de.deleted_at IS NULL"
         );
@@ -139,11 +142,15 @@ final class DebtService
      */
     public function collectionsByDay(int $userId, int $days = 14): array
     {
+        // Mirror summary()'s totalCollected: payments attached to deleted debts
+        // no longer count as money collected.
         $statement = Database::connection()->prepare(
-            'SELECT DATE(paid_at) AS day, COALESCE(SUM(amount), 0) AS total
-             FROM payments
-             WHERE user_id = ? AND deleted_at IS NULL AND paid_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
-             GROUP BY DATE(paid_at)
+            'SELECT DATE(p.paid_at) AS day, COALESCE(SUM(p.amount), 0) AS total
+             FROM payments p
+             JOIN debts de ON de.id = p.debt_id AND de.user_id = p.user_id AND de.deleted_at IS NULL
+             WHERE p.user_id = ? AND p.deleted_at IS NULL
+               AND p.paid_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+             GROUP BY DATE(p.paid_at)
              ORDER BY day ASC'
         );
         $statement->execute([$userId, $days]);

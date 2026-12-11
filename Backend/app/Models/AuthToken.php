@@ -59,6 +59,24 @@ final class AuthToken extends Model
         static::db()->prepare('DELETE FROM auth_tokens WHERE user_id = ?')->execute([$userId]);
     }
 
+    /**
+     * Drop every session except the one making the request, used after a
+     * password change so other devices cannot keep using the old credentials.
+     */
+    public static function revokeAllExcept(int $userId, ?string $keepToken): void
+    {
+        if ($keepToken === null || $keepToken === '') {
+            self::revokeAllForUser($userId);
+
+            return;
+        }
+
+        $statement = static::db()->prepare(
+            'DELETE FROM auth_tokens WHERE user_id = ? AND token_hash <> ?'
+        );
+        $statement->execute([$userId, self::hash($keepToken)]);
+    }
+
     public static function countForUser(int $userId): int
     {
         $statement = static::db()->prepare('SELECT COUNT(*) FROM auth_tokens WHERE user_id = ?');

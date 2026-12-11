@@ -13,21 +13,32 @@ final class HealthController
 {
     public function index(Request $request): Response
     {
-        $database = ['connected' => false, 'error' => null];
+        $database = ['connected' => false];
+        $error = null;
 
         try {
             Database::connection()->query('SELECT 1');
             $database['connected'] = true;
         } catch (\Throwable $e) {
-            $database['error'] = $e->getMessage();
+            // Keep the raw driver message out of the public response: it can
+            // include hostnames and credentials hints.
+            $error = $e->getMessage();
         }
 
-        return Response::ok([
+        $payload = [
             'app' => 'Hiram Debt Tracker API',
             'version' => '1.0.0',
-            'php' => PHP_VERSION,
             'database' => $database,
             'time' => date('c'),
-        ]);
+        ];
+
+        if (Env::bool('APP_DEBUG', false)) {
+            $payload['php'] = PHP_VERSION;
+            if ($error !== null) {
+                $payload['database']['error'] = $error;
+            }
+        }
+
+        return Response::ok($payload);
     }
 }

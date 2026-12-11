@@ -14,6 +14,7 @@ import { debtsApi, type DebtCreateInput, type DebtUpdateInput } from './debts';
 import { debtorsApi, type DebtorInput } from './debtors';
 import { paymentsApi, type PaymentCreateInput } from './payments';
 import { statsApi } from './stats';
+import { trashApi } from './trash';
 import type { DebtFilters } from './types';
 
 export const keys = {
@@ -23,6 +24,7 @@ export const keys = {
   debtorList: (q: string) => ['debtors', q] as const,
   debtorDetail: (id: number) => ['debtors', 'detail', id] as const,
   debtorDebts: (id: number) => ['debts', { debtorId: id }] as const,
+  trash: ['trash'] as const,
 };
 
 /** Refresh everything that can change when money moves. */
@@ -177,6 +179,34 @@ export function useUpdateProfile() {
     mutationFn: (input: ProfileUpdateInput) => authApi.updateProfile(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['stats'] });
+    },
+  });
+}
+
+export function useTrash() {
+  return useQuery({ queryKey: keys.trash, queryFn: () => trashApi.list() });
+}
+
+export function useRestoreDebtor() {
+  const invalidate = useMoneyInvalidation();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => trashApi.restoreDebtor(id),
+    onSuccess: () => {
+      invalidate();
+      void queryClient.invalidateQueries({ queryKey: keys.trash });
+    },
+  });
+}
+
+export function useRestoreDebt() {
+  const invalidate = useMoneyInvalidation();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => trashApi.restoreDebt(id),
+    onSuccess: () => {
+      invalidate();
+      void queryClient.invalidateQueries({ queryKey: keys.trash });
     },
   });
 }
