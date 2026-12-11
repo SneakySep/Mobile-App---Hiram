@@ -94,7 +94,7 @@ jobs:
         run: php tests/api-tests.php
 
   frontend:
-    name: Frontend typecheck + lint
+    name: Frontend typecheck + lint + tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -121,3 +121,6 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Test with coverage
+        run: npm run test:ci

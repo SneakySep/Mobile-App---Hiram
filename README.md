@@ -340,6 +340,26 @@ docker compose exec backend sh -c "rm -f /tmp/hiram-throttle-*.json"
 `Backend\tests\api-smoke.ps1` remains available as a verbose, print-only probe
 when you want to see every status code while debugging.
 
+### Frontend unit tests
+
+The app uses Jest 30 with `jest-expo` and React Native Testing Library. Tests
+live beside the code in `src/**/__tests__` and cover the money/date helpers,
+form validation, API error wording, the CSV/statement builders, web reminders,
+file and print helpers, and the reminder toggle. No database or API is needed.
+
+From `Frontend`:
+
+```powershell
+npm test                 # run once
+npm run test:coverage    # run with coverage (text + lcov)
+npm run test:ci          # CI mode
+```
+
+Coverage is collected from `src/**` and written to `Frontend/coverage`. The core
+modules have per-file thresholds, so a regression in the tested helpers fails
+CI; screens are reported but not gated yet. Jest pins the web implementations of
+`reminders.ts` and `fileExport.ts`; the `.native.ts` variants run on-device.
+
 ### GitHub Actions
 
 `.github/workflows/ci.yml` runs on every push to `main`, every pull request, and
@@ -347,7 +367,8 @@ manual dispatch:
 
 - **Backend:** PHP lint for every file, a MySQL 8 service, the installer against
   a fresh database, then the full API regression suite.
-- **Frontend:** `npm ci`, `npm run typecheck`, and `npm run lint`.
+- **Frontend:** `npm ci`, `npm run typecheck`, `npm run lint`, and
+  `npm run test:ci` (Jest with coverage).
 
 ## Troubleshooting
 

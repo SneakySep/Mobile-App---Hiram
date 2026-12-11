@@ -3,7 +3,8 @@ FROM node:22-bookworm-slim AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+# Jest and the test renderer are dev-only; the web export does not need them.
+RUN npm ci --omit=dev
 
 COPY . .
 
