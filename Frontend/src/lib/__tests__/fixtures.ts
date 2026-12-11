@@ -65,6 +65,7 @@ export function makeUser(overrides: Partial<User> = {}): User {
     name: 'Hiram',
     email: 'demo@hiram.app',
     currency: 'PHP',
+    hasRecoveryCode: false,
     createdAt: '2026-10-01 09:00:00',
     ...overrides,
   };

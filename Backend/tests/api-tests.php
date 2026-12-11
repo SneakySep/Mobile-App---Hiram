@@ -370,6 +370,97 @@ $newLogin = api('POST', '/auth/login', ['email' => $email, 'password' => $newPas
 check_status('new password signs in', $newLogin, 200);
 $authToken = token_of($newLogin);
 
+section('ACCOUNT RECOVERY AND DELETION');
+$recoveryEmail = "recovery-{$suffix}@hiram.test";
+$recoveryPassword = 'recover123';
+$recoveryNewPassword = 'recover456';
+$recoveryRegister = api('POST', '/auth/register', [
+    'name' => 'Recovery User',
+    'email' => $recoveryEmail,
+    'password' => $recoveryPassword,
+]);
+check_status('recovery test account', $recoveryRegister, 201);
+$recoveryToken = token_of($recoveryRegister);
+check('new account has no recovery code', data_of($recoveryRegister)['user']['hasRecoveryCode'] ?? null, false);
+
+check_status('recovery code requires a session', api('POST', '/auth/recovery-code', [
+    'password' => $recoveryPassword,
+]), 401);
+check_status('recovery code requires the current password', api('POST', '/auth/recovery-code', [
+    'password' => 'wrong-password',
+], $recoveryToken), 422);
+
+$recoveryIssue = api('POST', '/auth/recovery-code', [
+    'password' => $recoveryPassword,
+], $recoveryToken);
+check_status('issue a recovery code', $recoveryIssue, 200);
+$recoveryCode = data_of($recoveryIssue)['recoveryCode'] ?? '';
+check(
+    'recovery code has the expected shape',
+    is_string($recoveryCode) && preg_match('/^[A-Z2-9]{5}(-[A-Z2-9]{5}){3}$/', $recoveryCode) === 1,
+    true
+);
+$meWithRecovery = api('GET', '/auth/me', null, $recoveryToken);
+check('account reports a saved recovery code', data_of($meWithRecovery)['hasRecoveryCode'] ?? null, true);
+
+check_status('recovery rejects the wrong code', api('POST', '/auth/recover', [
+    'email' => $recoveryEmail,
+    'recoveryCode' => 'AAAAA-AAAAA-AAAAA-AAAAA',
+    'password' => $recoveryNewPassword,
+]), 401);
+check_status('recovery rejects an unknown email', api('POST', '/auth/recover', [
+    'email' => "nobody-{$suffix}@hiram.test",
+    'recoveryCode' => $recoveryCode,
+    'password' => $recoveryNewPassword,
+]), 401);
+check_status('recovery with the saved code', api('POST', '/auth/recover', [
+    'email' => $recoveryEmail,
+    'recoveryCode' => $recoveryCode,
+    'password' => $recoveryNewPassword,
+]), 200);
+check_status('recovery revokes the old session', api('GET', '/auth/me', null, $recoveryToken), 401);
+check_status('old password stops working after recovery', api('POST', '/auth/login', [
+    'email' => $recoveryEmail,
+    'password' => $recoveryPassword,
+]), 401);
+$recoveryLogin = api('POST', '/auth/login', [
+    'email' => $recoveryEmail,
+    'password' => $recoveryNewPassword,
+]);
+check_status('new password signs in after recovery', $recoveryLogin, 200);
+$recoveryToken2 = token_of($recoveryLogin);
+
+check_status('recovery code is single-use', api('POST', '/auth/recover', [
+    'email' => $recoveryEmail,
+    'recoveryCode' => $recoveryCode,
+    'password' => 'another789',
+]), 401);
+$meAfterRecovery = api('GET', '/auth/me', null, $recoveryToken2);
+check('recovery code is consumed', data_of($meAfterRecovery)['hasRecoveryCode'] ?? null, false);
+
+$recoveryDebtor = api('POST', '/debtors', [
+    'name' => "Delete Me {$suffix}",
+], $recoveryToken2);
+check_status('recovery account can create ledger data', $recoveryDebtor, 201);
+
+check_status('delete account requires the exact confirmation', api('POST', '/auth/account/delete', [
+    'password' => $recoveryNewPassword,
+    'confirmation' => 'delete',
+], $recoveryToken2), 422);
+check_status('delete account requires the password', api('POST', '/auth/account/delete', [
+    'password' => 'wrong-password',
+    'confirmation' => 'DELETE',
+], $recoveryToken2), 422);
+check_status('delete account', api('POST', '/auth/account/delete', [
+    'password' => $recoveryNewPassword,
+    'confirmation' => 'DELETE',
+], $recoveryToken2), 200);
+check_status('deleted account token is dead', api('GET', '/auth/me', null, $recoveryToken2), 401);
+check_status('deleted account cannot sign in', api('POST', '/auth/login', [
+    'email' => $recoveryEmail,
+    'password' => $recoveryNewPassword,
+]), 401);
+
 section('TENANT ISOLATION');
 $other = api('POST', '/auth/register', [
     'name' => 'Other User',

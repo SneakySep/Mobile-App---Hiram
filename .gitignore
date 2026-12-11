@@ -6,3 +6,6 @@
 # Local logs and scratch output.
 *.log
 out.txt
+
+# Database dumps can contain the whole ledger.
+backups/

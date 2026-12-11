@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Config\Database;
 use App\Core\ApiException;
 use App\Core\Env;
 use App\Core\RateLimiter;
@@ -15,6 +16,12 @@ use App\Models\User;
 
 final class AuthController
 {
+    /**
+     * A valid bcrypt hash used to keep the recover endpoint's timing similar
+     * whether or not the email exists.
+     */
+    private const DUMMY_HASH = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
+
     public function register(Request $request): Response
     {
         $data = (new Validator($request->body))
@@ -149,6 +156,143 @@ final class AuthController
     }
 
     /**
+     * POST /api/auth/recovery-code
+     *
+     * Issue (or replace) the one-time code used when the password is forgotten.
+     * The current password is required so an unattended session cannot plant a
+     * permanent backdoor.
+     */
+    public function generateRecoveryCode(Request $request): Response
+    {
+        $data = (new Validator($request->body))
+            ->string('password', 1, 100)
+            ->validate();
+
+        /** @var array<string,mixed> $user */
+        $user = $request->user;
+        $userId = (int) $user['id'];
+
+        RateLimiter::hit('recovery:generate:' . $userId, 10, 3600);
+
+        if (!password_verify((string) $data['password'], (string) $user['password_hash'])) {
+            throw ApiException::validation(
+                ['password' => 'That password is incorrect.'],
+                'That password is incorrect.'
+            );
+        }
+
+        $code = $this->newRecoveryCode();
+        User::setRecoveryHash(
+            $userId,
+            password_hash($this->normalizeRecoveryCode($code), PASSWORD_DEFAULT)
+        );
+        RateLimiter::clear('recovery:generate:' . $userId);
+
+        return Response::ok(['recoveryCode' => $code]);
+    }
+
+    /**
+     * POST /api/auth/recover
+     *
+     * Redeem a recovery code for a new password. Codes are single-use, and
+     * every existing session is revoked on success.
+     */
+    public function recover(Request $request): Response
+    {
+        $data = (new Validator($request->body))
+            ->email('email')
+            ->string('recoveryCode', 1, 64)
+            ->string('password', 8, 100)
+            ->validate();
+
+        $email = (string) $data['email'];
+        RateLimiter::hit('recover:ip:' . RateLimiter::clientIp(), 20, 3600);
+        RateLimiter::hit('recover:email:' . $email, 5, 3600);
+
+        $user = User::findByEmail($email);
+        $normalized = $this->normalizeRecoveryCode((string) $data['recoveryCode']);
+        $hash = is_array($user) ? ($user['recovery_hash'] ?? null) : null;
+        $hashToCheck = is_string($hash) && $hash !== '' ? $hash : self::DUMMY_HASH;
+
+        // Always run the bcrypt check so unknown emails do not answer faster
+        // than known ones. The length check gates acceptance, not timing.
+        $matches = password_verify($normalized, $hashToCheck);
+        $valid = $user !== null
+            && is_string($hash)
+            && $hash !== ''
+            && strlen($normalized) === 20
+            && $matches;
+
+        if (!$valid) {
+            throw new ApiException(
+                'invalid_recovery',
+                'That email and recovery code do not match.',
+                401
+            );
+        }
+
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+
+        try {
+            User::updatePassword((int) $user['id'], (string) $data['password']);
+            User::clearRecoveryHash((int) $user['id']);
+            AuthToken::revokeAllForUser((int) $user['id']);
+            $pdo->commit();
+        } catch (\Throwable $error) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            throw $error;
+        }
+
+        RateLimiter::clear('recover:email:' . $email);
+
+        return Response::ok(['message' => 'Password updated. Sign in with your new password.']);
+    }
+
+    /**
+     * POST /api/auth/account/delete
+     *
+     * Irreversibly delete the account and its whole ledger. Requiring both the
+     * password and the literal word DELETE prevents accidental taps.
+     */
+    public function deleteAccount(Request $request): Response
+    {
+        $data = (new Validator($request->body))
+            ->string('password', 1, 100)
+            ->string('confirmation', 1, 20)
+            ->validate();
+
+        /** @var array<string,mixed> $user */
+        $user = $request->user;
+        $userId = (int) $user['id'];
+
+        RateLimiter::hit('account:delete:' . $userId, 5, 3600);
+
+        if ((string) $data['confirmation'] !== 'DELETE') {
+            throw ApiException::validation(
+                ['confirmation' => 'Type DELETE to confirm.'],
+                'Type DELETE to confirm.'
+            );
+        }
+
+        if (!password_verify((string) $data['password'], (string) $user['password_hash'])) {
+            throw ApiException::validation(
+                ['password' => 'That password is incorrect.'],
+                'That password is incorrect.'
+            );
+        }
+
+        if (!User::deleteAccount($userId)) {
+            throw ApiException::notFound('Account not found.');
+        }
+
+        return Response::ok(['message' => 'Account deleted.']);
+    }
+
+    /**
      * @return array<string,mixed>
      */
     private function tokenPayload(int $userId): array
@@ -165,5 +309,30 @@ final class AuthController
             'expiresAt' => $issued['expiresAt'],
             'user' => User::present($user),
         ];
+    }
+
+    /**
+     * 20 characters from an unambiguous alphabet, grouped for transcription:
+     * XXXXX-XXXXX-XXXXX-XXXXX.
+     */
+    private function newRecoveryCode(): string
+    {
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $groups = [];
+
+        for ($group = 0; $group < 4; $group++) {
+            $value = '';
+            for ($i = 0; $i < 5; $i++) {
+                $value .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            }
+            $groups[] = $value;
+        }
+
+        return implode('-', $groups);
+    }
+
+    private function normalizeRecoveryCode(string $code): string
+    {
+        return strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $code));
     }
 }

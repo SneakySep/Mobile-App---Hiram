@@ -27,12 +27,14 @@ import {
   Download,
   ExternalLink,
   Heart,
+  KeyRound,
   Lock,
   LogOut,
   Printer,
   Server,
   ShieldCheck,
   Trash,
+  UserX,
   WalletCards,
 } from '@/components/icons';
 import { ApiError, getApiBaseUrl } from '@/api/client';
@@ -415,6 +417,18 @@ export default function ProfileScreen(): React.JSX.Element {
           />
           <View style={styles.separator} />
           <SettingsRow
+            icon={KeyRound}
+            label="Recovery code"
+            detail={
+              user?.hasRecoveryCode
+                ? 'A backup code is saved. Replace it any time.'
+                : 'Create a backup code for a forgotten password.'
+            }
+            trailing={<ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />}
+            onPress={() => router.push('/recovery-code')}
+          />
+          <View style={styles.separator} />
+          <SettingsRow
             icon={Trash}
             label="Recently deleted"
             detail="Restore people or debts you removed."
@@ -434,6 +448,19 @@ export default function ProfileScreen(): React.JSX.Element {
             detail="Clear the saved session on this device."
             danger
             onPress={() => void onSignOut()}
+          />
+        </Card>
+      </Section>
+
+      <Section title="Danger zone">
+        <Card padded={false} tone="strong">
+          <SettingsRow
+            icon={UserX}
+            label="Delete account"
+            detail="Permanently erase this account and its entire ledger."
+            danger
+            trailing={<ChevronRight size={18} color={colors.danger} strokeWidth={2} />}
+            onPress={() => router.push('/delete-account')}
           />
         </Card>
       </Section>

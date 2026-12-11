@@ -45,6 +45,39 @@ final class User extends Model
         ]);
     }
 
+    public static function setRecoveryHash(int $id, string $hash): void
+    {
+        static::db()
+            ->prepare('UPDATE users SET recovery_hash = ? WHERE id = ?')
+            ->execute([$hash, $id]);
+    }
+
+    public static function clearRecoveryHash(int $id): void
+    {
+        static::db()
+            ->prepare('UPDATE users SET recovery_hash = NULL WHERE id = ?')
+            ->execute([$id]);
+    }
+
+    public static function updatePassword(int $id, string $password): void
+    {
+        static::db()
+            ->prepare('UPDATE users SET password_hash = ? WHERE id = ?')
+            ->execute([password_hash($password, PASSWORD_DEFAULT), $id]);
+    }
+
+    /**
+     * Hard-delete the account. Foreign keys cascade to tokens, debtors, debts,
+     * and payments, so this removes the whole ledger atomically.
+     */
+    public static function deleteAccount(int $id): bool
+    {
+        $statement = static::db()->prepare('DELETE FROM users WHERE id = ?');
+        $statement->execute([$id]);
+
+        return $statement->rowCount() === 1;
+    }
+
     /**
      * @param array<string,mixed> $data
      */
@@ -92,6 +125,7 @@ final class User extends Model
             'name' => $row['name'],
             'email' => $row['email'],
             'currency' => $row['currency'],
+            'hasRecoveryCode' => ($row['recovery_hash'] ?? null) !== null,
             'createdAt' => $row['created_at'],
         ];
     }

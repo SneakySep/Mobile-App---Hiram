@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
     name          VARCHAR(80)  NOT NULL,
     email         VARCHAR(190) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
+    recovery_hash VARCHAR(255) NULL,
     currency      CHAR(3)      NOT NULL DEFAULT 'PHP',
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

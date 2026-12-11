@@ -77,6 +77,8 @@ function Gate(): React.JSX.Element {
         <Stack.Screen name="debt" />
         <Stack.Screen name="person" />
         <Stack.Screen name="password" />
+        <Stack.Screen name="recovery-code" />
+        <Stack.Screen name="delete-account" />
         <Stack.Screen name="trash" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>

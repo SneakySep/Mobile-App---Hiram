@@ -24,9 +24,12 @@ return static function (Router $router): void {
 
     $router->post('/api/auth/register', [AuthController::class, 'register']);
     $router->post('/api/auth/login', [AuthController::class, 'login']);
+    $router->post('/api/auth/recover', [AuthController::class, 'recover']);
     $router->get('/api/auth/me', [AuthController::class, 'me'], $auth);
     $router->post('/api/auth/logout', [AuthController::class, 'logout'], $auth);
     $router->put('/api/auth/profile', [AuthController::class, 'updateProfile'], $auth);
+    $router->post('/api/auth/recovery-code', [AuthController::class, 'generateRecoveryCode'], $auth);
+    $router->post('/api/auth/account/delete', [AuthController::class, 'deleteAccount'], $auth);
 
     $router->get('/api/debtors', [DebtorController::class, 'index'], $auth);
     $router->post('/api/debtors', [DebtorController::class, 'store'], $auth);

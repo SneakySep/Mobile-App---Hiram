@@ -3,7 +3,10 @@ x-backend: &backend
     context: ./Backend
   image: hiram-backend
   environment:
-    APP_DEBUG: "true"
+    # APP_DEBUG exposes exception details; keep it off on shared hosts.
+    # CORS_ORIGIN is permissive for local Expo web development; list exact
+    # origins before exposing the stack beyond a trusted LAN.
+    APP_DEBUG: "false"
     APP_URL: http://localhost:3000/api
     DB_HOST: db
     DB_PORT: "3306"

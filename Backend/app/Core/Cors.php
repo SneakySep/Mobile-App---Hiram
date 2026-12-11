@@ -5,25 +5,27 @@ declare(strict_types=1);
 namespace App\Core;
 
 /**
- * Adds permissive CORS headers. Expo on a real device is a different origin
- * than the XAMPP host, and the dev server proxy does not always preserve it.
+ * Adds CORS headers only when CORS_ORIGIN is explicitly configured.
+ *
+ * The bundled web app is same-origin (`/api` behind nginx), so it does not
+ * need CORS at all. Local Expo web development can opt in with `*` or a list of
+ * exact origins; a production deployment should list its real web origin. An
+ * unset value deliberately fails closed instead of defaulting to `*`.
  */
 final class Cors
 {
     public static function apply(): void
     {
-        $allowed = Env::get('CORS_ORIGIN', '*') ?? '*';
+        $allowed = trim((string) (Env::get('CORS_ORIGIN', '') ?? ''));
 
         if ($allowed === '*') {
             header('Access-Control-Allow-Origin: *');
-        } else {
+        } elseif ($allowed !== '') {
             $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
             $allowedList = array_map('trim', explode(',', $allowed));
 
             if ($origin !== '' && in_array($origin, $allowedList, true)) {
                 header('Access-Control-Allow-Origin: ' . $origin);
-            } elseif ($allowedList !== []) {
-                header('Access-Control-Allow-Origin: ' . $allowedList[0]);
             }
         }
 

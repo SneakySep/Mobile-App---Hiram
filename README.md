@@ -65,6 +65,84 @@ same active-ledger snapshot the app uses everywhere else. If notification
 permission was denied, enable it for Hiram (or the site, on web) in the system
 settings before toggling reminders on again.
 
+## Account recovery and deletion
+
+Hiram does not send reset emails. Each account can save a one-time recovery code
+from **Profile → Account → Recovery code**. The server stores only a bcrypt hash
+of the code, shows it once, and consumes it when used. Recovery sets a new
+password and signs out every device.
+
+If both the password and the recovery code are lost, the person running the
+server can reset it from the backend. This also revokes every session:
+
+```powershell
+docker compose exec backend php database/reset-password.php user@example.com 'new-password'
+```
+
+The password is passed on the command line; clear your shell history on a shared
+host. **Profile → Danger zone → Delete account** permanently removes the account
+and cascades through its people, debts, payments, and sessions. It cannot be
+undone.
+
+Existing databases gain the `users.recovery_hash` column the next time the
+installer runs. Docker does this on `docker compose up`; for XAMPP, re-run
+`php database\install.php` once after updating.
+
+## Backup and restore
+
+The MySQL Docker volume is not a backup. Dump it regularly from the repository
+root:
+
+```powershell
+.\scripts\backup-db.ps1
+# or: .\scripts\backup-db.ps1 -OutputDir D:\HiramBackups
+```
+
+Dumps land in `backups/` (ignored by git) as UTF-8 SQL. To restore, take a fresh
+backup first and confirm the overwrite:
+
+```powershell
+.\scripts\restore-db.ps1 -File .\backups\hiram-20261211-120000.sql
+```
+
+Rehearse a restore against a scratch database before trusting a backup:
+
+```powershell
+docker compose exec -T db mysql -uroot -phiramroot -e "CREATE DATABASE hiram_restore_test"
+.\scripts\restore-db.ps1 -File .\backups\hiram-20261211-120000.sql -DbName hiram_restore_test -Force
+docker compose exec -T db mysql -uroot -phiramroot -e "SHOW TABLES FROM hiram_restore_test"
+docker compose exec -T db mysql -uroot -phiramroot -e "DROP DATABASE hiram_restore_test"
+```
+
+For XAMPP, use the bundled tools through `cmd` so PowerShell does not rewrite
+the dump as UTF-16:
+
+```powershell
+cmd /c '"E:\Xampp\Files\mysql\bin\mysqldump.exe" -u root hiram_db > hiram-backup.sql'
+cmd /c '"E:\Xampp\Files\mysql\bin\mysql.exe" -u root hiram_db < hiram-backup.sql'
+```
+
+## Before exposing Hiram
+
+The Compose stack is a local-development setup. Before putting Hiram on a
+shared or public network:
+
+- Keep `APP_DEBUG=false`; it is already the default and exposes exception
+  details when enabled.
+- Set `CORS_ORIGIN` to the exact web origin, e.g. `https://ledger.example.com`.
+  Leave it empty for a same-origin nginx deployment; the API sends no CORS
+  headers when unset. `*` is only for local development.
+- Terminate TLS at a reverse proxy and expose only the proxy. Do not publish
+  MySQL or the backend container.
+- Replace the MySQL root credentials and use a least-privilege database user.
+  Never commit `Backend/.env`.
+- Schedule `scripts/backup-db.ps1`, copy dumps off the host, and rehearse a
+  restore.
+- Create a recovery code for every account and keep the admin reset command
+  available.
+- The rate limiter is file-backed inside the backend container. It fits a
+  single-host deployment; use a shared store if you run multiple API replicas.
+
 ## Stack
 
 - **Frontend:** Expo, React Native, Expo Router
@@ -310,10 +388,10 @@ server, set `EXPO_PUBLIC_API_URL` to that Apache URL and keep `APP_URL` in
 ### API regression suite
 
 `Backend\tests\api-tests.php` is a dependency-free PHP suite that exercises the
-live API: auth and rate limiting, money math, soft delete/restore, password
-changes with session revocation, and tenant isolation. It creates a throwaway
-account per run, so it never reads or changes the demo data. Any failed check
-exits non-zero.
+live API: auth and rate limiting, recovery codes, account deletion, money math,
+soft delete/restore, password changes with session revocation, and tenant
+isolation. It creates throwaway accounts per run, so it never reads or changes
+the demo data. Any failed check exits non-zero.
 
 With the Docker stack or the PHP server running:
 
@@ -381,6 +459,9 @@ manual dispatch:
   `Get-NetTCPConnection -State Listen -LocalPort 3000`.
 - **Docker changes are not showing:** images copy the source at build time.
   Re-run `docker compose up -d --build backend frontend`.
+- **Need exception details while debugging:** set `APP_DEBUG: "true"` in
+  `docker-compose.yml` (or `APP_DEBUG=true` in `Backend\.env`) and restart the
+  API. Turn it off again before exposing the host.
 - **Installer failed:** inspect `docker compose logs installer`, fix the database
   settings in `docker-compose.yml`, then run
   `docker compose run --rm installer php database/install.php`.

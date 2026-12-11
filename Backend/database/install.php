@@ -67,6 +67,15 @@ foreach ($statements as $statement) {
 echo "[ok] schema applied ({$applied} statements)\n";
 
 $pdo = Database::connection();
+
+// `CREATE TABLE IF NOT EXISTS` never adds columns to an existing database, so
+// apply the account-recovery column explicitly for older installs.
+$recoveryColumn = $pdo->query("SHOW COLUMNS FROM users LIKE 'recovery_hash'")->fetch();
+if ($recoveryColumn === false) {
+    $pdo->exec('ALTER TABLE users ADD COLUMN recovery_hash VARCHAR(255) NULL AFTER password_hash');
+    echo "[ok] added users.recovery_hash\n";
+}
+
 $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
 sort($tables);
 echo '[ok] tables: ' . implode(', ', $tables) . "\n";

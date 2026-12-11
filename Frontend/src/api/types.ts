@@ -40,6 +40,8 @@ export interface User {
   name: string;
   email: string;
   currency: string;
+  /** Whether a one-time password-recovery code is currently stored. */
+  hasRecoveryCode: boolean;
   createdAt: string;
 }
 

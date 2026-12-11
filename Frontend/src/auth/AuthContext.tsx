@@ -30,6 +30,8 @@ interface AuthContextValue {
   signIn: (input: SignInInput) => Promise<void>;
   signUp: (input: SignUpInput) => Promise<void>;
   signOut: (reason?: string) => Promise<void>;
+  /** Permanently delete the account, then clear the local session. */
+  deleteAccount: (password: string, confirmation: string) => Promise<void>;
   /** Refresh `user` after a profile edit. */
   refreshUser: () => Promise<void>;
 }
@@ -75,9 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
     queryClient.clear();
     setUser(null);
     setStatus('signedOut');
-    if (reason !== undefined) {
-      setSignedOutReason(reason);
-    }
+    setSignedOutReason(reason ?? null);
   }, []);
 
   useEffect(() => {
@@ -162,6 +162,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
     [hardSignOut],
   );
 
+  const deleteAccount = useCallback(
+    async (password: string, confirmation: string) => {
+      await authApi.deleteAccount({ password, confirmation });
+      await hardSignOut();
+    },
+    [hardSignOut],
+  );
+
   const refreshUser = useCallback(async () => {
     if (peekToken() === null) return;
     setUser(await authApi.me());
@@ -178,9 +186,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
       signIn,
       signUp,
       signOut,
+      deleteAccount,
       refreshUser,
     }),
-    [status, user, signedOutReason, bootstrap, signIn, signUp, signOut, refreshUser],
+    [status, user, signedOutReason, bootstrap, signIn, signUp, signOut, deleteAccount, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

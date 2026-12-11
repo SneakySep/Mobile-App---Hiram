@@ -136,6 +136,12 @@ export default function LoginScreen(): React.JSX.Element {
                 onSubmitEditing={() => void onSubmit()}
               />
 
+              <View style={styles.forgotRow}>
+                <Link href="/(auth)/forgot-password" style={styles.forgotLink}>
+                  Forgot password?
+                </Link>
+              </View>
+
               {formError !== null ? (
                 <View style={styles.formErrorRow}>
                   <TriangleAlert size={15} color={colors.danger} strokeWidth={2} />
@@ -239,6 +245,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(201, 54, 43, 0.16)',
   },
   formError: { flex: 1, fontFamily: fonts.medium, fontSize: 12.5, color: colors.danger, lineHeight: 18 },
+  forgotRow: { alignItems: 'flex-end', marginTop: -spacing.xs },
+  forgotLink: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.primary },
   trustRow: {
     flexDirection: 'row',
     alignItems: 'center',
